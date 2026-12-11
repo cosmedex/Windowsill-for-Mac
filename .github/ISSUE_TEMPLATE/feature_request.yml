@@ -1,0 +1,24 @@
+name: Idea
+description: Suggest a new effect, setting or improvement.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Windowsill tries hard to stay ambient: if you'd notice it while working, it's too much.
+        Ideas that make it calmer, more beautiful or more courteous are especially welcome.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Photos, videos or apps that capture the feeling you're after.

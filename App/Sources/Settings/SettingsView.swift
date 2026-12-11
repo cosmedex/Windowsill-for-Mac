@@ -43,7 +43,7 @@ private struct GeneralSettingsPane: View {
                 if settings.locationMode == .manual {
                     TextField("City", text: $settings.manualCityName, prompt: Text("Search for a city"))
                 } else {
-                    Text("Windowsill asks for your location only when you choose Automatic. Coordinates are rounded to about 1 km before they’re sent.")
+                    Text(SettingsCopy.automaticLocation)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -154,7 +154,7 @@ private struct PowerSettingsPane: View {
                     ForEach(LowPowerBehavior.allCases) { Text($0.displayName).tag($0) }
                 }
             } footer: {
-                Text("Windowsill always stops drawing when it’s covered, when a full-screen app is in front, and when your screen is locked or asleep.")
+                Text(SettingsCopy.alwaysPauses)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -205,7 +205,7 @@ private struct AdvancedSettingsPane: View {
             Section {
                 Toggle("Show debug overlay", isOn: $settings.showsDebugOverlay)
             } footer: {
-                Text("Draws frame rate, particle count, the current condition and the detected Dock area on every display.")
+                Text(SettingsCopy.debugOverlay)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -249,4 +249,22 @@ private struct AboutSettingsPane: View {
         .padding(24)
         .frame(maxWidth: .infinity)
     }
+}
+
+// MARK: - Copy
+
+/// Longer Settings copy, kept here so the view code stays readable.
+private enum SettingsCopy {
+    static let automaticLocation = """
+        Windowsill asks for your location only when you choose Automatic. \
+        Coordinates are rounded to about 1 km before they’re sent.
+        """
+    static let alwaysPauses = """
+        Windowsill always stops drawing when it’s covered, when a full-screen app is in front, \
+        and when your screen is locked or asleep.
+        """
+    static let debugOverlay = """
+        Draws frame rate, particle count, the current condition and the detected Dock area \
+        on every display.
+        """
 }
