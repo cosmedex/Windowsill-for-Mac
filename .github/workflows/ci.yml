@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# macOS runner minutes are expensive on private repos (10x multiplier); never run two at once.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Core tests
+        working-directory: Packages/WindowsillCore
+        run: swift test
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (Direct)
+        run: |
+          mkdir -p build
+          xcodebuild build \
+            -project Windowsill.xcodeproj \
+            -scheme Windowsill \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- \
+            > build/xcodebuild-direct.log 2>&1 || { grep -E "error:" build/xcodebuild-direct.log; tail -60 build/xcodebuild-direct.log; exit 1; }
+          grep -E "warning:" build/xcodebuild-direct.log | sort -u || true
+          tail -3 build/xcodebuild-direct.log
+
+      - name: Build (App Store)
+        run: |
+          mkdir -p build
+          xcodebuild build \
+            -project Windowsill.xcodeproj \
+            -scheme Windowsill-AppStore \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- \
+            > build/xcodebuild-appstore.log 2>&1 || { grep -E "error:" build/xcodebuild-appstore.log; tail -60 build/xcodebuild-appstore.log; exit 1; }
+          grep -E "warning:" build/xcodebuild-appstore.log | sort -u || true
+          tail -3 build/xcodebuild-appstore.log
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: build/*.log
+
+  format:
+    name: swift format (advisory)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        run: swift format lint --recursive --strict App Packages

@@ -1,0 +1,7 @@
+// Direct build: notarized DMG on GitHub Releases + Homebrew cask, Sparkle updates (added in M8).
+// Still fully sandboxed; DIRECT only unlocks small refinements (e.g. reading com.apple.dock prefs).
+#include "Base.xcconfig"
+
+PRODUCT_NAME = Windowsill
+CODE_SIGN_ENTITLEMENTS = Config/Windowsill-Direct.entitlements
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DIRECT

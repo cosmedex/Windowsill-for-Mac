@@ -1,0 +1,8 @@
+// Mac App Store build: sandboxed, no Sparkle, no sandbox exceptions.
+#include "Base.xcconfig"
+
+// A distinct product name keeps the two .app bundles from colliding in one build folder.
+// The user-facing name (CFBundleName / CFBundleDisplayName) is still "Windowsill".
+PRODUCT_NAME = Windowsill-AppStore
+CODE_SIGN_ENTITLEMENTS = Config/Windowsill-AppStore.entitlements
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) APPSTORE

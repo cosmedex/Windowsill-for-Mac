@@ -1,0 +1,67 @@
+# Windowsill — XcodeGen spec. The .xcodeproj is generated from this file and is not committed.
+# Regenerate with: xcodegen generate
+name: Windowsill
+
+options:
+  bundleIdPrefix: io.github.cosmedex
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+
+packages:
+  WindowsillCore:
+    path: Packages/WindowsillCore
+
+# Both app targets compile the same sources. They differ only through their xcconfig:
+# bundle settings, entitlements and the DIRECT compilation condition.
+targetTemplates:
+  WindowsillApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources
+        excludes:
+          - "Info.plist"
+    dependencies:
+      - package: WindowsillCore
+
+targets:
+  Windowsill:
+    templates: [WindowsillApp]
+    configFiles:
+      Debug: Config/Direct.xcconfig
+      Release: Config/Direct.xcconfig
+
+  Windowsill-AppStore:
+    templates: [WindowsillApp]
+    configFiles:
+      Debug: Config/AppStore.xcconfig
+      Release: Config/AppStore.xcconfig
+
+schemes:
+  Windowsill:
+    build:
+      targets:
+        Windowsill: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    archive:
+      config: Release
+
+  Windowsill-AppStore:
+    build:
+      targets:
+        Windowsill-AppStore: all
+    run:
+      config: Debug
+    archive:
+      config: Release
