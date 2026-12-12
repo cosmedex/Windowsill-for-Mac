@@ -2,14 +2,23 @@ import Foundation
 import Observation
 import WindowsillCore
 
-/// User preferences, persisted to UserDefaults. Every property writes through on change.
+/// User preferences, persisted to UserDefaults. Every property writes through on change and
+/// notifies `onChange`, which the app uses to update the scene, windows and polling.
 @MainActor
 @Observable
 final class AppSettings {
     @ObservationIgnored private let defaults: UserDefaults
+    /// Called after any setting changes.
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     var locationMode: LocationMode { didSet { store(locationMode.rawValue, .locationMode) } }
-    var manualCityName: String { didSet { store(manualCityName, .manualCityName) } }
+    /// The city chosen in search (manual location).
+    var place: Place? { didSet { storeCodable(place, .place) } }
+    /// The last automatic location, rounded. Kept so the scene restores offline and the sun
+    /// and moon have a latitude before the first fix.
+    var lastAutomaticCoordinate: RoundedCoordinate? {
+        didSet { storeCodable(lastAutomaticCoordinate, .lastAutomaticCoordinate) }
+    }
     var temperatureUnitPreference: TemperatureUnitPreference {
         didSet { store(temperatureUnitPreference.rawValue, .temperatureUnit) }
     }
@@ -26,9 +35,12 @@ final class AppSettings {
         didSet { store(disabledDisplayIDs.sorted(), .disabledDisplayIDs) }
     }
     var showsDebugOverlay: Bool { didSet { store(showsDebugOverlay, .showsDebugOverlay) } }
+    /// Keep the weather out of screenshots, recordings and screen sharing.
+    var hidesFromScreenCapture: Bool { didSet { store(hidesFromScreenCapture, .hidesFromScreenCapture) } }
     var pausedUntil: Date? { didSet { store(pausedUntil, .pausedUntil) } }
     /// Weather picked from the menu's Weather submenu; nil means Live. Persists until changed.
     var forcedWeather: ForcedWeather? { didSet { store(forcedWeather?.rawValue, .forcedWeather) } }
+    var hasCompletedWelcome: Bool { didSet { store(hasCompletedWelcome, .hasCompletedWelcome) } }
 
     /// The unit to display right now, resolving "Same as System Settings".
     var temperatureUnit: TemperatureUnit {
@@ -40,14 +52,33 @@ final class AppSettings {
         UnitTemperature(forLocale: .autoupdatingCurrent, usage: .weather) == .fahrenheit ? .fahrenheit : .celsius
     }
 
+    var effectToggles: EffectToggles {
+        EffectToggles(
+            snow: isEffectEnabled(.snow), rain: isEffectEnabled(.rain), accumulation: isEffectEnabled(.accumulation),
+            sun: isEffectEnabled(.sun), fog: isEffectEnabled(.fog), lightning: isEffectEnabled(.lightning))
+    }
+
+    /// Whether a location has been chosen at all.
+    var hasLocation: Bool {
+        switch locationMode {
+        case .manual: place != nil
+        case .automatic: true
+        }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         func value<T: RawRepresentable>(_ key: Key, default fallback: T) -> T {
             guard let raw = defaults.object(forKey: key.rawValue) as? T.RawValue else { return fallback }
             return T(rawValue: raw) ?? fallback
         }
+        func decoded<T: Decodable>(_ key: Key) -> T? {
+            guard let data = defaults.data(forKey: key.rawValue) else { return nil }
+            return try? JSONDecoder().decode(T.self, from: data)
+        }
         locationMode = value(.locationMode, default: .manual)
-        manualCityName = defaults.string(forKey: Key.manualCityName.rawValue) ?? ""
+        place = decoded(.place)
+        lastAutomaticCoordinate = decoded(.lastAutomaticCoordinate)
         // Values stored before "system" existed ("celsius", "fahrenheit") still decode.
         temperatureUnitPreference = value(.temperatureUnit, default: .system)
         showsTemperatureInMenuBar = defaults.object(forKey: Key.showsTemperature.rawValue) as? Bool ?? true
@@ -59,8 +90,10 @@ final class AppSettings {
         lowPowerBehavior = value(.lowPowerBehavior, default: .pause)
         disabledDisplayIDs = Set(defaults.stringArray(forKey: Key.disabledDisplayIDs.rawValue) ?? [])
         showsDebugOverlay = defaults.bool(forKey: Key.showsDebugOverlay.rawValue)
+        hidesFromScreenCapture = defaults.object(forKey: Key.hidesFromScreenCapture.rawValue) as? Bool ?? true
         pausedUntil = defaults.object(forKey: Key.pausedUntil.rawValue) as? Date
         forcedWeather = defaults.string(forKey: Key.forcedWeather.rawValue).flatMap { ForcedWeather(rawValue: $0) }
+        hasCompletedWelcome = defaults.bool(forKey: Key.hasCompletedWelcome.rawValue)
     }
 
     func isEffectEnabled(_ effect: EffectKind) -> Bool {
@@ -87,11 +120,23 @@ final class AppSettings {
         }
     }
 
+    /// A plain description for Copy Diagnostics. Contains no location.
+    var diagnosticsSummary: String {
+        [
+            "intensity: \(intensity.rawValue)", "layer: \(layerMode.rawValue)",
+            "location mode: \(locationMode.rawValue)", "forced weather: \(forcedWeather?.rawValue ?? "live")",
+            "disabled effects: \(disabledEffects.map(\.rawValue).sorted())",
+            "battery fps: \(batteryFrameRate.rawValue)", "low power: \(lowPowerBehavior.rawValue)",
+            "hidden from capture: \(hidesFromScreenCapture)", "disabled displays: \(disabledDisplayIDs.count)",
+        ].joined(separator: "\n")
+    }
+
     // MARK: - Persistence
 
     private enum Key: String {
         case locationMode = "location.mode"
-        case manualCityName = "location.manualCityName"
+        case place = "location.place"
+        case lastAutomaticCoordinate = "location.lastAutomatic"
         case temperatureUnit = "units.temperature"
         case showsTemperature = "menuBar.showsTemperature"
         case intensity = "scene.intensity"
@@ -101,8 +146,10 @@ final class AppSettings {
         case lowPowerBehavior = "power.lowPowerBehavior"
         case disabledDisplayIDs = "displays.disabled"
         case showsDebugOverlay = "debug.showsOverlay"
+        case hidesFromScreenCapture = "privacy.hidesFromScreenCapture"
         case pausedUntil = "pause.until"
         case forcedWeather = "scene.forcedWeather"
+        case hasCompletedWelcome = "onboarding.completed"
     }
 
     private func store(_ value: Any?, _ key: Key) {
@@ -111,5 +158,10 @@ final class AppSettings {
         } else {
             defaults.removeObject(forKey: key.rawValue)
         }
+        onChange?()
+    }
+
+    private func storeCodable<T: Encodable>(_ value: T?, _ key: Key) {
+        store(value.flatMap { try? JSONEncoder().encode($0) }, key)
     }
 }

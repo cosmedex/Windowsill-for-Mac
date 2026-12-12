@@ -17,6 +17,10 @@ settings:
 packages:
   WindowsillCore:
     path: Packages/WindowsillCore
+  # Direct build only: updates for the notarized DMG. The App Store updates the App Store build.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 
 # Both app targets compile the same sources. They differ only through their xcconfig:
 # bundle settings, entitlements and the DIRECT compilation condition.
@@ -29,8 +33,6 @@ targetTemplates:
       - path: App/Resources
         excludes:
           - "Info.plist"
-    dependencies:
-      - package: WindowsillCore
 
 targets:
   Windowsill:
@@ -38,12 +40,17 @@ targets:
     configFiles:
       Debug: Config/Direct.xcconfig
       Release: Config/Direct.xcconfig
+    dependencies:
+      - package: WindowsillCore
+      - package: Sparkle
 
   Windowsill-AppStore:
     templates: [WindowsillApp]
     configFiles:
       Debug: Config/AppStore.xcconfig
       Release: Config/AppStore.xcconfig
+    dependencies:
+      - package: WindowsillCore
 
 schemes:
   Windowsill:

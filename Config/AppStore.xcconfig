@@ -6,3 +6,8 @@
 PRODUCT_NAME = Windowsill-AppStore
 CODE_SIGN_ENTITLEMENTS = Config/Windowsill-AppStore.entitlements
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) APPSTORE
+
+// No Sparkle in the App Store build.
+WS_SPARKLE_FEED_URL =
+WS_SPARKLE_PUBLIC_KEY =
+WS_SPARKLE_INSTALLER_LAUNCHER = NO

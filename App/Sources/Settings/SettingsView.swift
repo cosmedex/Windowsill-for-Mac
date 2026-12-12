@@ -38,11 +38,11 @@ enum SettingsPane: CaseIterable {
     func view(model: AppModel) -> some View {
         Group {
             switch self {
-            case .general: GeneralSettingsPane(settings: model.settings)
+            case .general: GeneralSettingsPane(model: model, settings: model.settings)
             case .weather: WeatherSettingsPane(settings: model.settings)
             case .power: PowerSettingsPane(settings: model.settings)
             case .displays: DisplaysSettingsPane(settings: model.settings)
-            case .advanced: AdvancedSettingsPane(settings: model.settings)
+            case .advanced: AdvancedSettingsPane(model: model, settings: model.settings)
             case .about: AboutSettingsPane()
             }
         }
@@ -54,25 +54,44 @@ enum SettingsPane: CaseIterable {
 // MARK: - General
 
 struct GeneralSettingsPane: View {
+    let model: AppModel
     @Bindable var settings: AppSettings
     @State private var launchAtLogin = LaunchAtLogin()
+
+    private var locationMode: Binding<LocationMode> {
+        Binding(
+            get: { settings.locationMode },
+            set: { mode in
+                // Permission is asked for only here, when the user picks Automatic.
+                if mode == .automatic { model.useAutomaticLocation() } else { settings.locationMode = .manual }
+            })
+    }
 
     var body: some View {
         Form {
             Section("Location") {
-                Picker("Location", selection: $settings.locationMode) {
+                Picker("Location", selection: locationMode) {
                     ForEach(LocationMode.allCases) { Text($0.displayName).tag($0) }
                 }
                 .pickerStyle(.radioGroup)
 
                 if settings.locationMode == .manual {
-                    TextField("City", text: $settings.manualCityName, prompt: Text("Search for a city"))
+                    if let place = settings.place {
+                        LabeledContent("City") {
+                            Text([place.name, place.detail].filter { !$0.isEmpty }.joined(separator: ", "))
+                        }
+                    }
+                    CitySearchView(model: model)
                 } else {
-                    Text(SettingsCopy.automaticLocation)
+                    Text(automaticStatus)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
-                // City search (Open-Meteo geocoding) and the permission flow arrive in milestone 5.
+                if model.locationStatus == .denied {
+                    Text("Location access is off, so Windowsill uses the city you choose. You can turn it on in System Settings › Privacy & Security › Location Services.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("Menu Bar") {
@@ -103,6 +122,16 @@ struct GeneralSettingsPane: View {
         }
         .formStyle(.grouped)
         .onAppear { launchAtLogin.refresh() }
+    }
+}
+
+extension GeneralSettingsPane {
+    private var automaticStatus: String {
+        switch model.locationStatus {
+        case .notDetermined: SettingsCopy.automaticLocation
+        case .authorized: "Using your approximate location. " + SettingsCopy.rounding
+        case .denied: "Location access is off."
+        }
     }
 }
 
@@ -220,12 +249,30 @@ struct DisplaysSettingsPane: View {
 // MARK: - Advanced
 
 struct AdvancedSettingsPane: View {
+    let model: AppModel
     @Bindable var settings: AppSettings
+    @State private var copied = false
 
     var body: some View {
         Form {
             Section {
+                Toggle("Hide weather from screenshots and screen sharing", isOn: $settings.hidesFromScreenCapture)
+            } footer: {
+                Text("So the people on your call don’t see it snowing. Turn off to record or share the weather.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Show debug overlay", isOn: $settings.showsDebugOverlay)
+                HStack {
+                    Button(copied ? "Copied" : "Copy Diagnostics") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(model.diagnostics, forType: .string)
+                        copied = true
+                    }
+                    Button("Clear Settled Snow") { model.clearSettledSnow() }
+                }
             } footer: {
                 Text(SettingsCopy.debugOverlay)
                     .font(.callout)
@@ -279,6 +326,7 @@ struct AboutSettingsPane: View {
 
 /// Longer Settings copy, kept here so the view code stays readable.
 private enum SettingsCopy {
+    static let rounding = "It’s rounded to about 1 km before it leaves your Mac."
     static let automaticLocation = """
         Windowsill asks for your location only when you choose Automatic. \
         Coordinates are rounded to about 1 km before they’re sent.
@@ -289,6 +337,6 @@ private enum SettingsCopy {
         """
     static let debugOverlay = """
         Draws frame rate, particle count, the current condition and the detected Dock area \
-        on every display.
+        on every display. Diagnostics contain no location; paste them into a bug report.
         """
 }

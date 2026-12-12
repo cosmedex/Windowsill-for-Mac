@@ -37,7 +37,15 @@ jobs:
         run: swift test
 
       - name: swift format
-        run: swift format lint --recursive --strict App Packages
+        run: |
+          swift format format --in-place --recursive App Packages
+          if ! git diff --quiet; then
+            echo "Formatting differs. Apply this patch (git apply) or run swift format locally:"
+            echo "----- BEGIN FORMAT PATCH -----"
+            git diff
+            echo "----- END FORMAT PATCH -----"
+            exit 1
+          fi
 
   # Only the Xcode builds need macOS. Runs in parallel with the Linux job so one push reports both.
   build:
@@ -51,6 +59,8 @@ jobs:
         run: |
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
+          # Xcode 26 ships the Metal compiler as a separate download.
+          xcodebuild -downloadComponent MetalToolchain || true
 
       - name: Install XcodeGen (pinned, checksum verified)
         run: |

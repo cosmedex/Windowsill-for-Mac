@@ -13,6 +13,10 @@ struct MenuBarContent: View {
 
         Text(model.statusLine)
 
+        if !settings.hasLocation && settings.forcedWeather == nil {
+            Button("Choose a Location…") { model.showWelcome() }
+        }
+
         if model.isPaused, let until = settings.pausedUntil {
             Text("Paused until \(until.formatted(pauseFormat(for: until)))")
         }
@@ -51,6 +55,10 @@ struct MenuBarContent: View {
 
         Button("Settings…") { model.showSettings() }
             .keyboardShortcut(",")
+
+        if model.updater.isAvailable {
+            Button("Check for Updates…") { model.updater.checkForUpdates() }
+        }
 
         #if DIRECT
             // App Store builds can't link to external tips or donations (guideline 3.1.1).

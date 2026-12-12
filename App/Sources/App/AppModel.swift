@@ -1,35 +1,177 @@
+import AppKit
 import Foundation
 import Observation
+import QuartzCore
 import WindowsillCore
 
-/// App-wide state the menu bar and Settings read from. Owned by `WindowsillApp`.
+/// App-wide state and coordination: weather, location, the scene, the overlay windows, and what
+/// the menu bar shows. Owned by `AppDelegate`.
 @MainActor
 @Observable
 final class AppModel {
     let settings: AppSettings
 
-    // Live weather. Filled in by WeatherService in M5.
-    var liveCondition: WeatherCondition?
-    var liveTemperatureCelsius: Double?
-    var liveIsDay = true
-    var locationName: String?
+    /// The latest live weather (fresh, or restored from the cache at launch).
+    private(set) var liveSnapshot: WeatherSnapshot?
+    private(set) var weatherProblem: WeatherService.Problem?
+    private(set) var locationStatus: LocationService.Status = .notDetermined
+    /// While the welcome panel is up, a few flakes fall behind it.
+    var isShowingWelcome = false { didSet { refreshScene() } }
 
+    @ObservationIgnored let location = LocationService()
+    @ObservationIgnored let weather = WeatherService()
+    @ObservationIgnored let environment = EnvironmentMonitor()
+    @ObservationIgnored let updater = Updater()
+    @ObservationIgnored private(set) var overlay: OverlayController?
+    @ObservationIgnored private var director = SceneDirector()
+    @ObservationIgnored private var lightning = LightningScheduler(seed: UInt64.random(in: 1...UInt64.max))
     @ObservationIgnored private var resumeTask: Task<Void, Never>?
+    @ObservationIgnored private var sceneTimer: Timer?
+    @ObservationIgnored private var lastAppliedIntensity: Intensity?
     @ObservationIgnored private lazy var settingsWindow = SettingsWindowController(model: self)
+    @ObservationIgnored private lazy var welcomeWindow = WelcomeWindowController(model: self)
 
     init(settings: AppSettings) {
         self.settings = settings
+        liveSnapshot = StateStore.loadWeather()
         scheduleResume()
     }
 
-    // MARK: - What the menu bar shows
+    /// Starts everything. Called once the app has finished launching.
+    func start() {
+        locationStatus = location.status
+        let overlay = OverlayController(settings: settings, environment: environment, host: self)
+        self.overlay = overlay
+
+        settings.onChange = { [weak self] in self?.settingsChanged() }
+        environment.onChange = { [weak self] in self?.overlay?.refreshPolicies() }
+        location.onStatusChange = { [weak self] status in self?.locationStatusChanged(status) }
+
+        weather.locate = { [weak self] in await self?.currentLocation() }
+        weather.shouldFetch = { [weak self] in self?.shouldFetchWeather ?? false }
+        weather.locationDenied = { [weak self] in self?.locationStatus == .denied }
+        weather.onSnapshot = { [weak self] snapshot in
+            self?.liveSnapshot = snapshot
+            self?.refreshScene()
+        }
+        weather.onProblem = { [weak self] problem in self?.weatherProblem = problem }
+
+        environment.setUserPaused(isPaused)
+        environment.start()
+        overlay.start()
+        refreshScene(immediately: true)
+        weather.start()
+
+        // The sun and moon move slowly; re-aim them every minute.
+        sceneTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshScene() }
+        }
+
+        if !settings.hasCompletedWelcome {
+            showWelcome()
+        }
+    }
+
+    func willTerminate() {
+        overlay?.savePiles()
+    }
+
+    private func settingsChanged() {
+        environment.setUserPaused(isPaused)
+        overlay?.rebuild()
+        refreshScene()
+    }
+
+    // MARK: - Location and weather
+
+    private var shouldFetchWeather: Bool {
+        let state = environment.global
+        return !isPaused && !state.displayAsleep && !state.lowPowerMode
+    }
+
+    private func currentLocation() async -> (RoundedCoordinate, String?)? {
+        switch settings.locationMode {
+        case .manual:
+            guard let place = settings.place else { return nil }
+            return (place.coordinate, place.name)
+        case .automatic:
+            if let coordinate = await location.currentCoordinate() {
+                settings.lastAutomaticCoordinate = coordinate
+                return (coordinate, nil)
+            }
+            return settings.lastAutomaticCoordinate.map { ($0, nil) }
+        }
+    }
+
+    /// Switches to automatic location, asking for permission if needed.
+    func useAutomaticLocation() {
+        settings.locationMode = .automatic
+        location.requestPermission()
+        weather.refreshNow()
+    }
+
+    func choose(place: Place) {
+        settings.place = place
+        settings.locationMode = .manual
+        weather.refreshNow()
+    }
+
+    func searchCities(_ query: String) async -> [Place] {
+        await weather.search(query)
+    }
+
+    private func locationStatusChanged(_ status: LocationService.Status) {
+        locationStatus = status
+        if status == .denied && settings.locationMode == .automatic {
+            // Fall back gracefully: city search instead of automatic location.
+            settings.locationMode = .manual
+        }
+        if status == .authorized { weather.refreshNow() }
+    }
+
+    // MARK: - The scene
+
+    /// Recomputes the scene the displays should blend toward.
+    func refreshScene(immediately: Bool = false) {
+        let now = Date()
+        let effects = settings.effectToggles
+        let coordinate = liveSnapshot?.coordinate ?? settings.place?.coordinate ?? settings.lastAutomaticCoordinate
+        let target: SceneConfig
+        let duration: TimeInterval
+        if let forced = settings.forcedWeather {
+            target = SceneDirector.config(for: forced, effects: effects, date: now, coordinate: coordinate)
+            duration = SceneDirector.forcedTransition
+        } else if isShowingWelcome && liveSnapshot == nil {
+            var preview = SceneDirector.config(for: .snow, effects: effects, date: now, coordinate: coordinate)
+            preview.snow = 0.3
+            preview.accumulates = false
+            target = preview
+            duration = SceneDirector.forcedTransition
+        } else if let liveSnapshot {
+            target = SceneDirector.config(for: liveSnapshot, effects: effects, date: now)
+            duration = SceneDirector.liveTransition
+        } else {
+            target = .calm
+            duration = SceneDirector.liveTransition
+        }
+        director.setTarget(target, at: now, duration: immediately ? 0 : duration)
+        overlay?.wakeAll()
+    }
+
+    // MARK: - Menu bar
 
     var forcedWeather: ForcedWeather? { settings.forcedWeather }
-
+    var liveCondition: WeatherCondition? { liveSnapshot?.condition }
     var condition: WeatherCondition? { forcedWeather?.condition ?? liveCondition }
-    var isDay: Bool { forcedWeather?.isDay ?? liveIsDay }
+    var isDay: Bool { forcedWeather?.isDay ?? liveSnapshot?.isDay ?? true }
     /// Only ever a real reading. Forced weather has no temperature of its own.
-    var temperatureCelsius: Double? { liveTemperatureCelsius }
+    var temperatureCelsius: Double? { liveSnapshot?.temperatureCelsius }
+    var locationName: String? {
+        switch settings.locationMode {
+        case .manual: settings.place?.name
+        case .automatic: liveSnapshot?.locationName
+        }
+    }
 
     var symbolName: String {
         condition?.symbolName(isDay: isDay) ?? WeatherCondition.placeholderSymbolName
@@ -47,17 +189,65 @@ final class AppModel {
         if let forcedWeather {
             return "\(forcedWeather.displayName) · chosen by you"
         }
-        guard let liveCondition else { return "Waiting for weather…" }
-        if let locationName {
-            return "\(liveCondition.displayName) · \(locationName)"
+        if !settings.hasLocation { return "Choose a location to begin" }
+        guard let liveSnapshot else {
+            switch weatherProblem {
+            case .unreachable: return "Can’t reach the weather service"
+            case .locationDenied: return "Location is off: choose a city"
+            default: return "Waiting for weather…"
+            }
         }
-        return liveCondition.displayName
+        var line = liveSnapshot.condition.displayName
+        if let locationName { line += " · \(locationName)" }
+        if weatherProblem == .unreachable { line += " (offline)" }
+        return line
     }
 
-    // MARK: - Settings window
+    // MARK: - Windows
 
     func showSettings() {
         settingsWindow.show()
+    }
+
+    func showWelcome() {
+        isShowingWelcome = true
+        welcomeWindow.show()
+    }
+
+    func finishWelcome() {
+        welcomeWindow.close()
+        welcomeDidClose()
+    }
+
+    func welcomeDidClose() {
+        if !settings.hasCompletedWelcome { settings.hasCompletedWelcome = true }
+        if isShowingWelcome { isShowingWelcome = false }
+    }
+
+    func clearSettledSnow() {
+        overlay?.clearSettledSnow()
+    }
+
+    /// Plain text for bug reports. No location, coordinates or city name.
+    var diagnostics: String {
+        let info = Bundle.main.infoDictionary
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        #if DIRECT
+            let flavour = "Direct"
+        #else
+            let flavour = "App Store"
+        #endif
+        let state = environment.global
+        return """
+            Windowsill \(version), \(flavour) build
+            macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
+            condition: \(debugCondition)
+            weather problem: \(weatherProblem.map { "\($0)" } ?? "none")
+            battery: \(state.onBattery), low power: \(state.lowPowerMode), thermal: \(state.thermal), \
+            reduce motion: \(state.reduceMotion), locked: \(state.screenLocked)
+            \(settings.diagnosticsSummary)
+            \(overlay?.diagnostics ?? "no displays")
+            """
     }
 
     // MARK: - Pausing
@@ -70,6 +260,7 @@ final class AppModel {
     func resume() {
         resumeTask?.cancel()
         settings.pausedUntil = nil
+        weather.refreshNow()
     }
 
     private func pause(until date: Date) {
@@ -90,5 +281,33 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             self?.settings.pausedUntil = nil
         }
+    }
+}
+
+extension AppModel: SceneHost {
+    func sceneConfig(at date: Date) -> SceneConfig {
+        director.current(at: date)
+    }
+
+    func flashBrightness(at time: Double, storm: Float) -> Float {
+        lightning.brightness(
+            at: time, storm: storm, enabled: settings.isEffectEnabled(.lightning),
+            reduceMotion: environment.global.reduceMotion)
+    }
+
+    var particleOpacity: Float {
+        switch settings.intensity {
+        case .subtle: 0.8
+        case .medium: 0.9
+        case .full: 1
+        }
+    }
+
+    var debugCondition: String {
+        if let forcedWeather { return "\(forcedWeather.displayName) (chosen)" }
+        guard let liveSnapshot else { return "no weather yet" }
+        let age = Int(Date().timeIntervalSince(liveSnapshot.fetchedAt) / 60)
+        return
+            "\(liveSnapshot.condition.displayName), WMO \(liveSnapshot.wmoCode), \(Int(liveSnapshot.windSpeedKilometresPerHour)) km/h, \(age) min old"
     }
 }

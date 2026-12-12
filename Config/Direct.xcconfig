@@ -1,7 +1,13 @@
-// Direct build: notarized DMG on GitHub Releases + Homebrew cask, Sparkle updates (added in M8).
+// Direct build: notarized DMG on GitHub Releases + Homebrew cask, Sparkle updates.
 // Still fully sandboxed; DIRECT only unlocks small refinements (e.g. reading com.apple.dock prefs).
 #include "Base.xcconfig"
 
 PRODUCT_NAME = Windowsill
 CODE_SIGN_ENTITLEMENTS = Config/Windowsill-Direct.entitlements
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DIRECT
+
+// Sparkle. Updates stay off until WS_SPARKLE_PUBLIC_KEY is set (see RELEASING.md).
+// "$()" keeps xcconfig from reading "//" as a comment.
+WS_SPARKLE_FEED_URL = https:/$()/github.com/cosmedex/Windowsill-for-Mac/releases/latest/download/appcast.xml
+WS_SPARKLE_PUBLIC_KEY =
+WS_SPARKLE_INSTALLER_LAUNCHER = YES
