@@ -120,11 +120,6 @@ public enum EffectKind: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// Effects that ship in v1. The rest show in Settings as "coming later".
-    public var isAvailable: Bool {
-        switch self {
-        case .snow, .rain, .accumulation: true
-        case .sun, .fog, .lightning: false
-        }
-    }
+    /// Every effect has shipped. Kept so a future effect can be hidden until it's ready.
+    public var isAvailable: Bool { true }
 }
