@@ -127,6 +127,8 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
     open-at-login checkbox off by default). Lands with real weather in M5.
 21. **Calm, clear nights show a faint moon** near the top of the screen in the real moon phase
     (computed locally, no network). Lands with night palettes in M10.
+22. **The menu bar icon mirrors what's on screen.** Forced weather shows its condition symbol alone (no
+    temperature, since the real one wouldn't match); live weather shows symbol + real temperature (toggle).
 
 ## Open product questions
 

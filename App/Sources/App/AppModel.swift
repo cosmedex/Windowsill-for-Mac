@@ -28,16 +28,17 @@ final class AppModel {
 
     var condition: WeatherCondition? { forcedWeather?.condition ?? liveCondition }
     var isDay: Bool { forcedWeather?.isDay ?? liveIsDay }
-    /// The real temperature when we have one, even while weather is forced; the forced choice's
-    /// plausible value only before any live reading exists.
-    var temperatureCelsius: Double? { liveTemperatureCelsius ?? forcedWeather?.temperatureCelsius }
+    /// Only ever a real reading. Forced weather has no temperature of its own.
+    var temperatureCelsius: Double? { liveTemperatureCelsius }
 
     var symbolName: String {
         condition?.symbolName(isDay: isDay) ?? WeatherCondition.placeholderSymbolName
     }
 
+    /// The menu bar mirrors what's on screen: a forced weather shows its symbol alone, because the
+    /// real temperature outside wouldn't match the weather being shown.
     var temperatureText: String? {
-        guard settings.showsTemperatureInMenuBar, let temperatureCelsius else { return nil }
+        guard forcedWeather == nil, settings.showsTemperatureInMenuBar, let temperatureCelsius else { return nil }
         return TemperatureFormatter.string(celsius: temperatureCelsius, unit: settings.temperatureUnit)
     }
 

@@ -56,18 +56,4 @@ public enum ForcedWeather: String, CaseIterable, Codable, Sendable, Identifiable
 
     /// "Sun" is a bright day; "Clear night" is a clear night, so both palettes can be seen.
     public var isDay: Bool { self != .clear }
-
-    /// A plausible temperature for the menu bar while there's no live reading to show.
-    public var temperatureCelsius: Double {
-        switch self {
-        case .snow: -2
-        case .heavySnow: -6
-        case .rain: 9
-        case .drizzle: 11
-        case .storm: 19
-        case .sun: 24
-        case .fog: 6
-        case .clear: 12
-        }
-    }
 }
