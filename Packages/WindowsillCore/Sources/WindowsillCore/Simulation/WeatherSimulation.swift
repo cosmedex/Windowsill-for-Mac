@@ -136,7 +136,8 @@ public struct WeatherSimulation: Sendable {
     private var rainWeight: Float = 0.5
 
     /// Snow a single landing flake adds, before sheltering (points of height per point of flake size).
-    public static let depositPerFlakeSize: Float = 0.012
+    /// Tuned so steady heavy snow fills the drift behind the Dock in roughly 15–20 minutes.
+    public static let depositPerFlakeSize: Float = 0.12
 
     public init(geometry: SimulationGeometry, budget: ParticleBudget, maxPileHeight: Float, seed: UInt64 = 1) {
         self.geometry = geometry

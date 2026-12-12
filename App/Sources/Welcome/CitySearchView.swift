@@ -16,7 +16,7 @@ struct CitySearchView: View {
             TextField("City", text: $query, prompt: Text("Search for a city"))
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: query) { _, newValue in scheduleSearch(newValue) }
-                .onSubmit { scheduleSearch(query, delay: 0) }
+                .onSubmit { scheduleSearch(query, delay: .zero) }
 
             if isSearching && results.isEmpty {
                 Text("Searching…").font(.callout).foregroundStyle(.secondary)
