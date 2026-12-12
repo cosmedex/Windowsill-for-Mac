@@ -24,3 +24,7 @@ COMBINE_HIDPI_IMAGES = YES
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
 DEVELOPMENT_TEAM =
+
+// Localization: UI strings go through Localizable.xcstrings (Xcode fills it on build).
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+SWIFT_EMIT_LOC_STRINGS = YES

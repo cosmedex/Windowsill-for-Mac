@@ -12,9 +12,6 @@ struct WindowsillApp: App {
             MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.menu)
-
-        Settings {
-            SettingsView(model: model)
-        }
+        // No SwiftUI `Settings` scene: SettingsWindowController owns that window.
     }
 }

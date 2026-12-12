@@ -1,7 +1,8 @@
 import Foundation
 
-/// Forced weather for testing and demos ("Preview Weather" in the menu).
-public enum PreviewWeather: String, CaseIterable, Codable, Sendable, Identifiable {
+/// Weather the user picks from the menu's Weather submenu, overriding live weather until they
+/// choose Live again. It's a real feature (for mood, demos and testing), so the choice is persisted.
+public enum ForcedWeather: String, CaseIterable, Codable, Sendable, Identifiable {
     case snow
     case heavySnow
     case rain
@@ -13,6 +14,7 @@ public enum PreviewWeather: String, CaseIterable, Codable, Sendable, Identifiabl
 
     public var id: String { rawValue }
 
+    /// Sentence case, for the menu's status line ("Heavy snow · chosen by you").
     public var displayName: String {
         switch self {
         case .snow: "Snow"
@@ -23,6 +25,20 @@ public enum PreviewWeather: String, CaseIterable, Codable, Sendable, Identifiabl
         case .sun: "Sun"
         case .fog: "Fog"
         case .clear: "Clear night"
+        }
+    }
+
+    /// Title case, for menu items (macOS HIG).
+    public var menuTitle: String {
+        switch self {
+        case .snow: "Snow"
+        case .heavySnow: "Heavy Snow"
+        case .rain: "Rain"
+        case .drizzle: "Drizzle"
+        case .storm: "Storm"
+        case .sun: "Sun"
+        case .fog: "Fog"
+        case .clear: "Clear Night"
         }
     }
 
@@ -38,10 +54,10 @@ public enum PreviewWeather: String, CaseIterable, Codable, Sendable, Identifiabl
         }
     }
 
-    /// "Sun" previews a bright day; "Clear" previews a clear night, so both palettes can be checked.
+    /// "Sun" is a bright day; "Clear night" is a clear night, so both palettes can be seen.
     public var isDay: Bool { self != .clear }
 
-    /// A plausible temperature so the menu bar looks real during demos.
+    /// A plausible temperature for the menu bar while there's no live reading to show.
     public var temperatureCelsius: Double {
         switch self {
         case .snow: -2

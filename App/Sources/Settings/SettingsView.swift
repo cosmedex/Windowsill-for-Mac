@@ -3,23 +3,48 @@ import Combine
 import SwiftUI
 import WindowsillCore
 
-struct SettingsView: View {
-    let model: AppModel
+/// The Settings panes, in toolbar order. `SettingsWindowController` turns each into a tab.
+enum SettingsPane: CaseIterable {
+    case general
+    case weather
+    case power
+    case displays
+    case advanced
+    case about
 
-    var body: some View {
-        TabView {
-            GeneralSettingsPane(settings: model.settings)
-                .tabItem { Label("General", systemImage: "gearshape") }
-            WeatherSettingsPane(settings: model.settings)
-                .tabItem { Label("Weather", systemImage: "cloud.snow") }
-            PowerSettingsPane(settings: model.settings)
-                .tabItem { Label("Power", systemImage: "battery.75percent") }
-            DisplaysSettingsPane(settings: model.settings)
-                .tabItem { Label("Displays", systemImage: "display.2") }
-            AdvancedSettingsPane(settings: model.settings)
-                .tabItem { Label("Advanced", systemImage: "slider.horizontal.3") }
-            AboutSettingsPane()
-                .tabItem { Label("About", systemImage: "info.circle") }
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .weather: "Weather"
+        case .power: "Power"
+        case .displays: "Displays"
+        case .advanced: "Advanced"
+        case .about: "About"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .general: "gearshape"
+        case .weather: "cloud.snow"
+        case .power: "battery.75percent"
+        case .displays: "display.2"
+        case .advanced: "slider.horizontal.3"
+        case .about: "info.circle"
+        }
+    }
+
+    @MainActor @ViewBuilder
+    func view(model: AppModel) -> some View {
+        Group {
+            switch self {
+            case .general: GeneralSettingsPane(settings: model.settings)
+            case .weather: WeatherSettingsPane(settings: model.settings)
+            case .power: PowerSettingsPane(settings: model.settings)
+            case .displays: DisplaysSettingsPane(settings: model.settings)
+            case .advanced: AdvancedSettingsPane(settings: model.settings)
+            case .about: AboutSettingsPane()
+            }
         }
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
@@ -28,7 +53,7 @@ struct SettingsView: View {
 
 // MARK: - General
 
-private struct GeneralSettingsPane: View {
+struct GeneralSettingsPane: View {
     @Bindable var settings: AppSettings
     @State private var launchAtLogin = LaunchAtLogin()
 
@@ -51,8 +76,8 @@ private struct GeneralSettingsPane: View {
             }
 
             Section("Menu Bar") {
-                Picker("Units", selection: $settings.temperatureUnit) {
-                    ForEach(TemperatureUnit.allCases) { Text($0.displayName).tag($0) }
+                Picker("Units", selection: $settings.temperatureUnitPreference) {
+                    ForEach(TemperatureUnitPreference.allCases) { Text($0.displayName).tag($0) }
                 }
                 Toggle("Show temperature in the menu bar", isOn: $settings.showsTemperatureInMenuBar)
             }
@@ -83,7 +108,7 @@ private struct GeneralSettingsPane: View {
 
 // MARK: - Weather
 
-private struct WeatherSettingsPane: View {
+struct WeatherSettingsPane: View {
     @Bindable var settings: AppSettings
 
     var body: some View {
@@ -111,18 +136,15 @@ private struct WeatherSettingsPane: View {
             }
 
             Section("Effects") {
-                ForEach(EffectKind.allCases) { effect in
+                // Effects that haven't shipped stay out of sight rather than showing as "coming later".
+                ForEach(EffectKind.allCases.filter(\.isAvailable)) { effect in
                     Toggle(
                         isOn: Binding(
                             get: { settings.isEffectEnabled(effect) },
                             set: { settings.setEffect(effect, enabled: $0) })
                     ) {
                         Text(effect.displayName)
-                        if !effect.isAvailable {
-                            Text("Coming later")
-                        }
                     }
-                    .disabled(!effect.isAvailable)
                 }
             }
         }
@@ -141,7 +163,7 @@ private struct WeatherSettingsPane: View {
 
 // MARK: - Power
 
-private struct PowerSettingsPane: View {
+struct PowerSettingsPane: View {
     @Bindable var settings: AppSettings
 
     var body: some View {
@@ -165,7 +187,7 @@ private struct PowerSettingsPane: View {
 
 // MARK: - Displays
 
-private struct DisplaysSettingsPane: View {
+struct DisplaysSettingsPane: View {
     @Bindable var settings: AppSettings
     @State private var displays = DisplayIdentity.current()
 
@@ -197,7 +219,7 @@ private struct DisplaysSettingsPane: View {
 
 // MARK: - Advanced
 
-private struct AdvancedSettingsPane: View {
+struct AdvancedSettingsPane: View {
     @Bindable var settings: AppSettings
 
     var body: some View {
@@ -216,7 +238,7 @@ private struct AdvancedSettingsPane: View {
 
 // MARK: - About
 
-private struct AboutSettingsPane: View {
+struct AboutSettingsPane: View {
     private var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
@@ -239,7 +261,9 @@ private struct AboutSettingsPane: View {
                 .foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 Link("GitHub", destination: AppLinks.repository)
-                Link("Support Windowsill", destination: AppLinks.support)
+                #if DIRECT
+                    Link("Support Windowsill", destination: AppLinks.support)
+                #endif
             }
             .padding(.top, 4)
             Link("Weather data by Open-Meteo.com (CC BY 4.0)", destination: AppLinks.openMeteo)

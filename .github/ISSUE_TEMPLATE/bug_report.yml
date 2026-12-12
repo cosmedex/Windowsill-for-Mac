@@ -18,7 +18,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Preview Weather › Heavy snow
+        1. Menu › Weather › Heavy Snow
         2. Move the Dock to the left
         3. …
   - type: dropdown

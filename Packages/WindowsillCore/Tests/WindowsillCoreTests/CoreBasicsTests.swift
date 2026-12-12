@@ -24,10 +24,14 @@ struct TemperatureFormatterTests {
         #expect(TemperatureFormatter.string(celsius: 100, unit: .fahrenheit) == "212°")
     }
 
-    @Test func defaultUnitFollowsRegion() {
-        #expect(TemperatureUnit.defaultUnit(regionCode: "US") == .fahrenheit)
-        #expect(TemperatureUnit.defaultUnit(regionCode: "gb") == .celsius)
-        #expect(TemperatureUnit.defaultUnit(regionCode: nil) == .celsius)
+    @Test func systemPreferenceFollowsMacOS() {
+        #expect(TemperatureUnitPreference.system.resolved(systemUnit: .fahrenheit) == .fahrenheit)
+        #expect(TemperatureUnitPreference.system.resolved(systemUnit: .celsius) == .celsius)
+    }
+
+    @Test func explicitPreferenceOverridesMacOS() {
+        #expect(TemperatureUnitPreference.celsius.resolved(systemUnit: .fahrenheit) == .celsius)
+        #expect(TemperatureUnitPreference.fahrenheit.resolved(systemUnit: .celsius) == .fahrenheit)
     }
 }
 
@@ -71,17 +75,28 @@ struct PauseScheduleTests {
     }
 }
 
-@Suite("Preview weather")
-struct PreviewWeatherTests {
-    @Test func everyPreviewMapsToACondition() {
-        for preview in PreviewWeather.allCases {
-            #expect(!preview.condition.symbolName().isEmpty)
+@Suite("Forced weather")
+struct ForcedWeatherTests {
+    @Test func everyChoiceMapsToACondition() {
+        for choice in ForcedWeather.allCases {
+            #expect(!choice.condition.symbolName().isEmpty)
         }
     }
 
+    @Test func menuTitlesAreTitleCase() {
+        #expect(ForcedWeather.heavySnow.menuTitle == "Heavy Snow")
+        #expect(ForcedWeather.clear.menuTitle == "Clear Night")
+    }
+
+    @Test func rawValuesAreStableForPersistence() {
+        // Stored in UserDefaults: renaming a case would silently drop users' choices.
+        #expect(ForcedWeather.allCases.map(\.rawValue)
+            == ["snow", "heavySnow", "rain", "drizzle", "storm", "sun", "fog", "clear"])
+    }
+
     @Test func sunIsDayAndClearIsNight() {
-        #expect(PreviewWeather.sun.isDay)
-        #expect(PreviewWeather.clear.isDay == false)
-        #expect(PreviewWeather.clear.condition.symbolName(isDay: false) == "moon.stars")
+        #expect(ForcedWeather.sun.isDay)
+        #expect(ForcedWeather.clear.isDay == false)
+        #expect(ForcedWeather.clear.condition.symbolName(isDay: false) == "moon.stars")
     }
 }

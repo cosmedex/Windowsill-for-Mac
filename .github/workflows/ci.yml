@@ -6,35 +6,64 @@ on:
   pull_request:
   workflow_dispatch:
 
-# macOS runner minutes are expensive on private repos (10x multiplier); never run two at once.
+# Read-only token: CI never needs to write to the repo.
+permissions:
+  contents: read
+
+# macOS runner minutes cost 10x on private repos; never run two at once.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  XCODEGEN_VERSION: "2.49.1"
+  XCODEGEN_SHA256: "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+  XCODE_APP: /Applications/Xcode_26.6.app
+
 jobs:
-  build-and-test:
-    name: Build and test
-    runs-on: macos-latest
-    timeout-minutes: 30
+  # Cheap checks run on Linux (1x minutes). WindowsillCore is Foundation-only, so its tests run here too.
+  core:
+    name: Core tests and format (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Toolchain
-        run: |
-          xcodebuild -version
-          swift --version
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
+        run: swift --version
 
       - name: Core tests
         working-directory: Packages/WindowsillCore
         run: swift test
 
+      - name: swift format
+        run: swift format lint --recursive --strict App Packages
+
+  # Only the Xcode builds need macOS. Runs in parallel with the Linux job so one push reports both.
+  build:
+    name: Build both flavours (macOS)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Install XcodeGen (pinned, checksum verified)
+        run: |
+          curl -fsSL -o xcodegen.zip \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build (Direct)
+      - name: Build (Direct, Debug)
         run: |
           mkdir -p build
           xcodebuild build \
@@ -45,10 +74,10 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY=- \
             > build/xcodebuild-direct.log 2>&1 || { grep -E "error:" build/xcodebuild-direct.log; tail -60 build/xcodebuild-direct.log; exit 1; }
-          grep -E "warning:" build/xcodebuild-direct.log | sort -u || true
+          grep -E "warning:" build/xcodebuild-direct.log | grep -v appintentsmetadataprocessor | sort -u || true
           tail -3 build/xcodebuild-direct.log
 
-      - name: Build (App Store)
+      - name: Build (App Store, Release)
         run: |
           mkdir -p build
           xcodebuild build \
@@ -59,21 +88,12 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY=- \
             > build/xcodebuild-appstore.log 2>&1 || { grep -E "error:" build/xcodebuild-appstore.log; tail -60 build/xcodebuild-appstore.log; exit 1; }
-          grep -E "warning:" build/xcodebuild-appstore.log | sort -u || true
+          grep -E "warning:" build/xcodebuild-appstore.log | grep -v appintentsmetadataprocessor | sort -u || true
           tail -3 build/xcodebuild-appstore.log
 
       - name: Upload build logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: xcodebuild-logs
           path: build/*.log
-
-  format:
-    name: swift format (advisory)
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Lint
-        run: swift format lint --recursive --strict App Packages

@@ -32,23 +32,34 @@ public enum LayerMode: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
-public enum TemperatureUnit: String, CaseIterable, Codable, Sendable, Identifiable {
+/// A concrete unit to display temperatures in.
+public enum TemperatureUnit: String, CaseIterable, Codable, Sendable {
+    case celsius
+    case fahrenheit
+}
+
+/// What the user picked in Settings. `system` follows System Settings › Language & Region › Temperature.
+public enum TemperatureUnitPreference: String, CaseIterable, Codable, Sendable, Identifiable {
+    case system
     case celsius
     case fahrenheit
 
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
+        case .system: "Same as System Settings"
         case .celsius: "Celsius (°C)"
         case .fahrenheit: "Fahrenheit (°F)"
         }
     }
 
-    /// Fahrenheit for the US and a few others, Celsius everywhere else.
-    public static func defaultUnit(regionCode: String?) -> TemperatureUnit {
-        let fahrenheitRegions: Set<String> = ["US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH"]
-        guard let regionCode else { return .celsius }
-        return fahrenheitRegions.contains(regionCode.uppercased()) ? .fahrenheit : .celsius
+    /// The unit to display, given what macOS is set to.
+    public func resolved(systemUnit: TemperatureUnit) -> TemperatureUnit {
+        switch self {
+        case .system: systemUnit
+        case .celsius: .celsius
+        case .fahrenheit: .fahrenheit
+        }
     }
 }
 

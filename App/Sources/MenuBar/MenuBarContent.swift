@@ -5,8 +5,7 @@ import WindowsillCore
 /// The status item's menu. Rendered as a native NSMenu (`.menuBarExtraStyle(.menu)`),
 /// so only Button, Toggle, Picker, Menu, Text and Divider are used.
 struct MenuBarContent: View {
-    @Bindable var model: AppModel
-    @Environment(\.openSettings) private var openSettings
+    let model: AppModel
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -14,8 +13,15 @@ struct MenuBarContent: View {
 
         Text(model.statusLine)
 
-        if model.isPaused, let until = model.settings.pausedUntil {
+        if model.isPaused, let until = settings.pausedUntil {
             Text("Paused until \(until.formatted(pauseFormat(for: until)))")
+        }
+
+        // Second in the menu on purpose: choosing the weather is a feature, not a debug tool.
+        Picker("Weather", selection: $settings.forcedWeather) {
+            Text("Live").tag(ForcedWeather?.none)
+            Divider()
+            ForEach(ForcedWeather.allCases) { Text($0.menuTitle).tag(ForcedWeather?.some($0)) }
         }
 
         Divider()
@@ -37,38 +43,24 @@ struct MenuBarContent: View {
             ForEach(LayerMode.allCases) { Text($0.displayName).tag($0) }
         }
 
-        Picker("Preview Weather", selection: $model.previewWeather) {
-            Text("Off (Live Weather)").tag(PreviewWeather?.none)
-            Divider()
-            ForEach(PreviewWeather.allCases) { Text($0.displayName).tag(PreviewWeather?.some($0)) }
-        }
-
-        Toggle("Show Debug Overlay", isOn: $settings.showsDebugOverlay)
+        #if DEBUG
+            Toggle("Show Debug Overlay", isOn: $settings.showsDebugOverlay)
+        #endif
 
         Divider()
 
-        Button("Settings…") { showSettings() }
+        Button("Settings…") { model.showSettings() }
             .keyboardShortcut(",")
-        Button("Support Windowsill…") { openURL(AppLinks.support) }
+
+        #if DIRECT
+            // App Store builds can't link to external tips or donations (guideline 3.1.1).
+            Button("Support Windowsill…") { openURL(AppLinks.support) }
+        #endif
 
         Divider()
 
         Button("Quit Windowsill") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
-    }
-
-    /// Agent apps (LSUIElement) aren't active, so the Settings window would open behind
-    /// the frontmost app. Activate first, then open, then bring it forward once it exists.
-    private func showSettings() {
-        NSApp.activate()
-        openSettings()
-        Task { @MainActor in
-            await Task.yield()
-            NSApp.activate()
-            NSApp.windows
-                .first(where: { $0.identifier?.rawValue.contains("Settings") == true })?
-                .makeKeyAndOrderFront(nil)
-        }
     }
 
     private func pauseFormat(for date: Date) -> Date.FormatStyle {

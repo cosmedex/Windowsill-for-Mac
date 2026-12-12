@@ -10,7 +10,7 @@
 
 - [ ] `swift test` passes in `Packages/WindowsillCore`
 - [ ] Both schemes build (`Windowsill`, `Windowsill-AppStore`)
-- [ ] Tried it with Preview Weather on at least one display
+- [ ] Tried it with a forced weather (menu › Weather) on at least one display
 - [ ] Debug overlay numbers (FPS, CPU estimate) are no worse than before
 
 ## Notes for the reviewer
