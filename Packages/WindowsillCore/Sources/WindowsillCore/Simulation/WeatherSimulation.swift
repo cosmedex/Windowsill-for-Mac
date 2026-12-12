@@ -225,7 +225,9 @@ public struct WeatherSimulation: Sendable {
         for i in snow.indices {
             if !snow[i].active {
                 if active < target && snowSpawnCredit >= 1 {
-                    spawnSnow(&snow[i], width: width, margin: margin, aboveTop: true)
+                    var fresh = snow[i]
+                    spawnSnow(&fresh, width: width, margin: margin, aboveTop: true)
+                    snow[i] = fresh
                     snowSpawnCredit -= 1
                     active += 1
                 }
@@ -307,7 +309,9 @@ public struct WeatherSimulation: Sendable {
         for i in rain.indices {
             if !rain[i].active {
                 if active < target && rainSpawnCredit >= 1 {
-                    spawnRain(&rain[i], width: width, margin: margin)
+                    var fresh = rain[i]
+                    spawnRain(&fresh, width: width, margin: margin)
+                    rain[i] = fresh
                     rainSpawnCredit -= 1
                     active += 1
                 }
