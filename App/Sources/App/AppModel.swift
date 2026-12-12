@@ -231,7 +231,8 @@ final class AppModel {
     /// Plain text for bug reports. No location, coordinates or city name.
     var diagnostics: String {
         let info = Bundle.main.infoDictionary
-        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        let version =
+            "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
         #if DIRECT
             let flavour = "Direct"
         #else

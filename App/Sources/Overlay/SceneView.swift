@@ -47,22 +47,25 @@ final class SceneView: NSView {
     init(frame: NSRect, resources: RenderResources?, simulation: WeatherSimulation) {
         self.simulation = simulation
         super.init(frame: frame)
-        wantsLayer = true
         if let resources {
+            metalLayer.device = resources.device
             renderer = MetalSceneRenderer(resources: resources) { [weak self] in
                 guard let self else { return SIMD2(1, 1) }
                 return SIMD2(Float(self.bounds.width), Float(self.bounds.height))
             }
-            metalLayer.device = resources.device
         }
+        wantsLayer = true
+        updateDrawableSize()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override func makeBackingLayer() -> CALayer {
+    /// The view's backing layer. Made up front (not in `makeBackingLayer`) so it exists before
+    /// AppKit first lays the view out.
+    let metalLayer: CAMetalLayer = {
         let layer = CAMetalLayer()
-        layer.pixelFormat = RenderResources.pixelFormat
+        layer.pixelFormat = .bgra8Unorm  // must match RenderResources.pixelFormat
         layer.isOpaque = false
         layer.framebufferOnly = true
         layer.maximumDrawableCount = 3
@@ -70,11 +73,10 @@ final class SceneView: NSView {
         layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         layer.backgroundColor = NSColor.clear.cgColor
         return layer
-    }
+    }()
 
-    var metalLayer: CAMetalLayer {
-        // The backing layer is always the CAMetalLayer made above.
-        layer as! CAMetalLayer
+    override func makeBackingLayer() -> CALayer {
+        metalLayer
     }
 
     override var isOpaque: Bool { false }
@@ -140,7 +142,8 @@ final class SceneView: NSView {
             startLink(fps: fps)
         case .still:
             stopLink()
-            drawFrame(showsParticles: false)
+            // Nothing still to show (no pile, no light): clear rather than freeze the last frame.
+            if !drawFrame(showsParticles: false) { renderer?.clear(metalLayer) }
         case .paused:
             stopLink()
             renderer?.clear(metalLayer)
@@ -191,7 +194,8 @@ final class SceneView: NSView {
         let time = CACurrentMediaTime()
         let flash = showsParticles ? host.flashBrightness(at: time, storm: config.storm) : 0
         let particles = showsParticles ? simulation.activeParticleCount : 0
-        let hasPile = simulation.heightfield.maxHeight > 0.05 || simulation.caps.contains { $0.heights.contains { $0 > 0.05 } }
+        let hasPile =
+            simulation.heightfield.maxHeight > 0.05 || simulation.caps.contains { $0.heights.contains { $0 > 0.05 } }
         let hasLight = config.sun > 0.001 || config.fog > 0.001 || config.moon > 0.001 || flash > 0
         let falling = showsParticles && (config.snow > 0.001 || config.rain > 0.001 || config.storm > 0.001)
         stats.particles = particles
@@ -199,7 +203,8 @@ final class SceneView: NSView {
         if particles == 0 && !hasPile && !hasLight && !falling { return false }
 
         let frame = FrameParameters(
-            config: config, showsParticles: showsParticles, flash: flash, time: Float(time.truncatingRemainder(dividingBy: 10_000)),
+            config: config, showsParticles: showsParticles, flash: flash,
+            time: Float(time.truncatingRemainder(dividingBy: 10_000)),
             particleOpacity: host.particleOpacity)
         renderer.render(simulation: simulation, frame: frame, to: metalLayer)
         return true
@@ -221,6 +226,6 @@ final class SceneView: NSView {
 
     /// Redraws the still scene (Reduce Motion / Low Power) after the weather changes.
     func refreshStill() {
-        if case .still = policy { drawFrame(showsParticles: false) }
+        if case .still = policy, !drawFrame(showsParticles: false) { renderer?.clear(metalLayer) }
     }
 }

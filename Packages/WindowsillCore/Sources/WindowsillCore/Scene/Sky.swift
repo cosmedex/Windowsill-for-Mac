@@ -50,8 +50,9 @@ public enum SolarPosition {
         let zenith = acos(min(max(cosZenith, -1), 1))
         let elevation = 90 - degrees(zenith)
 
-        var azimuth = degrees(
-            atan2(sin(hourAngle), cos(hourAngle) * sin(lat) - tan(declination) * cos(lat))) + 180
+        var azimuth =
+            degrees(
+                atan2(sin(hourAngle), cos(hourAngle) * sin(lat) - tan(declination) * cos(lat))) + 180
         azimuth = azimuth.truncatingRemainder(dividingBy: 360)
 
         return Position(elevation: elevation, azimuth: azimuth, solarHour: trueSolarMinutes / 60)

@@ -40,7 +40,8 @@ struct SimulationTests {
         for _ in 0..<(60 * 30) { sim.step(dt: 1.0 / 60, config: config) }
         #expect(sim.activeParticleCount <= sim.budget.total)
         var instances = [ParticleInstance](
-            repeating: ParticleInstance(position: .zero, size: .zero, direction: SIMD2(0, 1), alpha: 0, kind: 0, softness: 0),
+            repeating: ParticleInstance(
+                position: .zero, size: .zero, direction: SIMD2(0, 1), alpha: 0, kind: 0, softness: 0),
             count: sim.instanceCapacity)
         let written = instances.withUnsafeMutableBufferPointer { sim.writeInstances(into: $0) }
         #expect(written == sim.activeParticleCount)

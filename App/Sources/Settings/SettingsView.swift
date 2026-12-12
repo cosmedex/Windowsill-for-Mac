@@ -88,9 +88,11 @@ struct GeneralSettingsPane: View {
                         .foregroundStyle(.secondary)
                 }
                 if model.locationStatus == .denied {
-                    Text("Location access is off, so Windowsill uses the city you choose. You can turn it on in System Settings › Privacy & Security › Location Services.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        "Location access is off, so Windowsill uses the city you choose. You can turn it on in System Settings › Privacy & Security › Location Services."
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 }
             }
 

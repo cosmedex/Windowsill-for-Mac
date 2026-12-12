@@ -144,14 +144,17 @@ struct SceneDirectorTests {
     }
 
     @Test func westerlyWindBlowsRight() {
-        let config = SceneDirector.config(for: snapshot(.rain, wind: 40, direction: 270), effects: .all, date: Self.noon)
+        let config = SceneDirector.config(
+            for: snapshot(.rain, wind: 40, direction: 270), effects: .all, date: Self.noon)
         #expect(config.wind > 0.7)
-        let easterly = SceneDirector.config(for: snapshot(.rain, wind: 40, direction: 90), effects: .all, date: Self.noon)
+        let easterly = SceneDirector.config(
+            for: snapshot(.rain, wind: 40, direction: 90), effects: .all, date: Self.noon)
         #expect(easterly.wind < -0.7)
     }
 
     @Test func snowAccumulatesWhenColdAndMeltsWhenWarm() {
-        let snowing = SceneDirector.config(for: snapshot(.snow, snow: 0.2, temperature: -2), effects: .all, date: Self.noon)
+        let snowing = SceneDirector.config(
+            for: snapshot(.snow, snow: 0.2, temperature: -2), effects: .all, date: Self.noon)
         #expect(snowing.accumulates)
         #expect(snowing.meltRate == 0)
         let thaw = SceneDirector.config(for: snapshot(.overcast, temperature: 6), effects: .all, date: Self.noon)
@@ -174,7 +177,8 @@ struct SceneDirectorTests {
         var effects = EffectToggles.all
         effects.snow = false
         effects.accumulation = false
-        let config = SceneDirector.config(for: snapshot(.heavySnow, snow: 1, temperature: -3), effects: effects, date: Self.noon)
+        let config = SceneDirector.config(
+            for: snapshot(.heavySnow, snow: 1, temperature: -3), effects: effects, date: Self.noon)
         #expect(config.snow == 0)
         #expect(!config.accumulates)
     }
@@ -276,9 +280,12 @@ struct CourtesyTests {
 
     @Test func batteryCapsTheFrameRate() {
         #expect(decide { $0.onBattery = true } == .running(fps: 30))
-        #expect(RenderPolicy.decide(
-            { var s = EnvironmentState(); s.onBattery = true; return s }(), batteryFrameRate: 60,
-            lowPowerBehavior: .pause) == .running(fps: 60))
+        #expect(
+            RenderPolicy.decide(
+                {
+                    var s = EnvironmentState(); s.onBattery = true; return s
+                }(), batteryFrameRate: 60,
+                lowPowerBehavior: .pause) == .running(fps: 60))
     }
 
     @Test func lowPowerAndHeatFollowTheSetting() {

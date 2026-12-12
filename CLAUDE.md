@@ -35,11 +35,15 @@ App/Sources/
   App/                          @main, AppModel, links
   MenuBar/                      MenuBarExtra label and menu
   Settings/                     AppSettings (@Observable + UserDefaults), Settings panes + window controller
-  Services/                     LaunchAtLogin, DisplayIdentity; later Weather, Location
-  Overlay/        (M2)          OverlayController + one transparent window per NSScreen
-  Environment/    (M7)          EnvironmentMonitor -> RenderPolicy
-  Debug/          (M2)          debug overlay
-App/Renderer/     (M3)          SceneRenderer protocol, Metal implementation, .metal shaders
+  Services/                     Open-Meteo client, weather polling, location, cache (StateStore),
+                                Dock preferences (Direct), Sparkle updater (Direct), CPU usage
+  Overlay/                      OverlayController, OverlayWindow (one per display), SceneView
+                                (CAMetalLayer + display link + simulation)
+  Renderer/                     SceneRenderer protocol, MetalSceneRenderer, Shaders.metal
+  Environment/                  EnvironmentMonitor (lock, sleep, power, thermal, Reduce Motion,
+                                window coverage via CGWindowList bounds)
+  Debug/                        DebugOverlayView
+  Welcome/                      first-run panel, city search
 App/Resources/                  Info.plist, asset catalog
 Packages/WindowsillCore/        Foundation-only logic + Swift Testing tests
 docs/                           BRIEF.md (original brief), CLAUDE_PROJECT.md (Claude Project setup)
@@ -53,10 +57,13 @@ docs/                           BRIEF.md (original brief), CLAUDE_PROJECT.md (Cl
 - **AppModel** (`@MainActor @Observable`): what the menu bar shows; preview weather; pause state.
 - **AppSettings** (`@MainActor @Observable`): every preference, written through to UserDefaults
   in `didSet`. Keys are namespaced strings (`scene.intensity`, …).
-- Coming: WeatherService (actor, `WeatherProvider` protocol: Open-Meteo + scripted fake),
-  LocationService, SceneDirector (pure value type, time-based transitions), OverlayController,
-  SceneRenderer (Metal), EnvironmentMonitor (produces `.full(fps)` / `.still` / `.paused`).
-- Only `Sendable` value types (`SceneConfig`, snapshots) cross concurrency domains.
+- **Data flow:** `WeatherService` (every 15 min) → `AppModel.liveSnapshot` → `SceneDirector` target
+  (or a forced weather) → each display's `SceneView` asks `sceneConfig(at:)` every frame → steps its
+  `WeatherSimulation` → `MetalSceneRenderer` draws light, settled snow, then particles.
+- **Courtesy:** `EnvironmentMonitor` + occlusion → `RenderPolicy.decide` per display → SceneView runs
+  its display link at a capped rate, draws one still frame, or clears and stops. A scene with nothing
+  to draw idles (no display link) until the target changes.
+- Everything app-side is `@MainActor`; only `Sendable` values cross into async work.
 
 ## Build flavours
 
@@ -64,8 +71,8 @@ docs/                           BRIEF.md (original brief), CLAUDE_PROJECT.md (Cl
 |---|---|---|
 | Sandbox | yes | yes |
 | Compilation condition | `DIRECT` | `APPSTORE` |
-| Sparkle | yes (added in M8) | no |
-| Extra entitlement | read-only `com.apple.dock` shared pref (M2) | none |
+| Sparkle | yes (off until `WS_SPARKLE_PUBLIC_KEY` is set) | no |
+| Extra entitlements | read-only `com.apple.dock` shared pref; Sparkle installer mach-lookup | none |
 | Product name | Windowsill.app | Windowsill-AppStore.app (display name "Windowsill") |
 
 Both targets compile the same sources. Gate differences with `#if DIRECT`, never by target membership.
@@ -130,6 +137,23 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
 22. **The menu bar icon mirrors what's on screen.** Forced weather shows its condition symbol alone (no
     temperature, since the real one wouldn't match); live weather shows symbol + real temperature (toggle).
 
+23. **Particles are simulated on the CPU, drawn on the GPU** (instanced quads). Deviation from the
+    brief's "simulated on the GPU": at a few thousand particles the update costs microseconds;
+    landing and accumulation stay simple and unit-testable; energy is dominated by frame rate and
+    compositing, which the courtesy rules control.
+24. **Side Docks:** snow can't settle on a vertical edge, so the drift banks into the bottom corner on
+    the Dock's side.
+25. **The pile sits on the Dock's top edge, not under the Dock:** the Dock is translucent, so snow
+    drawn beneath it would tint the Dock white.
+26. **Hide from screen capture is on by default** (`sharingType = .none`); Settings › Advanced turns it off.
+27. **Idle when there's nothing to draw:** no particles, no pile, no light → the display link stops.
+28. **Night doesn't darken the desktop**; it cools and dims the snow and rain palettes only.
+29. **The pile is saved per display** (UUID + Dock edge + width) every 5 minutes and at quit.
+30. **Accumulation rate:** steady heavy snow fills the drift in about 15–20 minutes; above freezing a
+    full drift melts in roughly 6–30 minutes depending on temperature.
+31. **Desktop coverage:** below 3 % of the desktop uncovered (sampled from window bounds every 2 s),
+    Desktop mode stops drawing.
+
 ## Open product questions
 
 Tracked on the user flow whiteboard: https://claude.ai/artifact/4zZ6UDQy3Uj6TnJnb4AaVf
@@ -149,13 +173,12 @@ Tracked on the user flow whiteboard: https://claude.ai/artifact/4zZ6UDQy3Uj6TnJn
 
 ## Milestones
 
-1. Skeleton (awaiting your check): XcodeGen, menu bar, launch at login, Settings shell, CLAUDE.md, CI
-2. Desktop overlay windows, Dock geometry, debug overlay
-3. Metal renderer + snow, performance numbers
-4. Accumulation heightfield + melt
-5. Open-Meteo, location, caching, WMO mapping, first-run welcome panel
-6. Rain + transitions
-7. Courtesy: occlusion, fullscreen, battery, Low Power, Reduce Motion, thermal
-8. Open source polish, release docs, Sparkle
-9. Overlay mode + snow on window tops
-10. Sun, fog, storm, night palettes with the moon, App Store prep
+All ten are implemented and build in CI. Visual tuning and the CPU/energy measurements need a
+person at the Mac (see the checklist in the last hand-over).
+
+1. Skeleton ✅ 2. Desktop overlay, Dock geometry, debug overlay ✅ 3. Metal renderer + snow ✅
+4. Accumulation + melt ✅ 5. Open-Meteo, location, cache, WMO, welcome panel ✅ 6. Rain + transitions ✅
+7. Courtesy ✅ 8. README, RELEASING, release workflow, Sparkle, Homebrew cask ✅
+9. Overlay mode + window caps ✅ 10. Sun, fog, storm, night + moon, App Store prep ✅
+
+Not yet done: performance measured on real hardware; app icon; hero GIF; signing secrets.

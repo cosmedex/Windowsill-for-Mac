@@ -1,7 +1,7 @@
 import Metal
-import simd
 import QuartzCore
 import WindowsillCore
+import simd
 
 /// Renders one display's weather with Metal: light (sun, fog, moon, lightning), then settled snow,
 /// then particles as instanced quads. CPU-written buffers are triple-buffered so the CPU never
