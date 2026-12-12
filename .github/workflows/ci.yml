@@ -100,12 +100,20 @@ jobs:
             -project Windowsill.xcodeproj \
             -scheme Windowsill \
             -configuration Release \
-            -destination 'platform=macOS' \
+            -destination 'generic/platform=macOS' \
             -derivedDataPath build/DerivedData \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY=- \
             > build/xcodebuild-direct-release.log 2>&1 || { grep -E "error:" build/xcodebuild-direct-release.log; exit 1; }
+          APP=build/DerivedData/Build/Products/Release/Windowsill.app
+          # Must run on Intel and Apple Silicon Macs, and carry a valid signature.
+          ARCHS_BUILT="$(lipo -archs "$APP/Contents/MacOS/Windowsill")"
+          echo "Architectures: $ARCHS_BUILT"
+          [[ "$ARCHS_BUILT" == *arm64* && "$ARCHS_BUILT" == *x86_64* ]] || { echo "::error::Test build is not universal"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -d --entitlements - --xml "$APP" | plutil -p -
           mkdir -p build/dmg
-          cp -R build/DerivedData/Build/Products/Release/Windowsill.app build/dmg/
+          cp -R "$APP" build/dmg/
           ln -s /Applications build/dmg/Applications
           SHORT_SHA="$(git rev-parse --short HEAD)"
           hdiutil create -volname "Windowsill" -srcfolder build/dmg -ov -format UDZO \
