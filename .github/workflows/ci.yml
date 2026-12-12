@@ -126,7 +126,8 @@ jobs:
           scripts/make-dmg.sh "$APP" "build/Windowsill-test-${SHORT_SHA}.dmg"
           # Check the install window's layout made it in.
           MOUNT="$(hdiutil attach -nobrowse -readonly "build/Windowsill-test-${SHORT_SHA}.dmg" | tail -1 | cut -f3-)"
-          ls -la "$MOUNT" "$MOUNT/.background"
+          ls -la "$MOUNT"
+          test -f "$MOUNT/.DS_Store" && test -f "$MOUNT/.background.tiff"
           hdiutil detach "$MOUNT" -quiet
           ls -lh build/*.dmg
 
