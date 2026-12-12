@@ -29,7 +29,7 @@ NSGraphicsContext.current = context
 context.cgContext.scaleBy(x: scale, y: scale)
 
 /// Converts a y measured from the top (as Finder places icons) to AppKit's y from the bottom.
-@MainActor func top(_ y: Double) -> Double { height - y }
+func top(_ y: Double) -> Double { height - y }
 
 // Background: a soft, wintry gradient.
 let gradient = NSGradient(
@@ -73,7 +73,7 @@ NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.75).setFill()
 drift.fill()
 
 // The instruction.
-@MainActor func drawCentred(_ text: String, y: Double, font: NSFont, color: NSColor) {
+func drawCentred(_ text: String, y: Double, font: NSFont, color: NSColor) {
     let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
     let size = (text as NSString).size(withAttributes: attributes)
     (text as NSString).draw(at: NSPoint(x: (width - size.width) / 2, y: top(y) - size.height), withAttributes: attributes)
