@@ -74,11 +74,10 @@ the keychain and a password manager. If it leaks, rotate it in a release signed 
      -exportOptionsPlist packaging/ExportOptions-DeveloperID.plist -exportPath build/export
    ```
 
-3. Make the DMG and sign it:
+3. Make the DMG (with its styled "drag to Applications" window) and sign it:
 
    ```sh
-   mkdir -p build/dmg && cp -R build/export/Windowsill.app build/dmg/ && ln -s /Applications build/dmg/Applications
-   hdiutil create -volname Windowsill -srcfolder build/dmg -ov -format UDZO build/Windowsill-1.0.0.dmg
+   scripts/make-dmg.sh build/export/Windowsill.app build/Windowsill-1.0.0.dmg
    codesign --sign "Developer ID Application: Your Name (TEAMID)" --timestamp build/Windowsill-1.0.0.dmg
    ```
 

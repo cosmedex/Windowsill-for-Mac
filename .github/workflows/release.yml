@@ -93,10 +93,7 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           DMG="build/Windowsill-${VERSION}.dmg"
-          mkdir -p build/dmg
-          cp -R build/export/Windowsill.app build/dmg/
-          ln -s /Applications build/dmg/Applications
-          hdiutil create -volname Windowsill -srcfolder build/dmg -ov -format UDZO "$DMG"
+          scripts/make-dmg.sh build/export/Windowsill.app "$DMG"
           codesign --sign "$SIGNING_NAME" --timestamp "$DMG"
           echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary.p8"
           xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" \

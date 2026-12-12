@@ -122,13 +122,36 @@ jobs:
           [[ "$ARCHS_BUILT" == *arm64* && "$ARCHS_BUILT" == *x86_64* ]] || { echo "::error::Test build is not universal"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -d --entitlements - --xml "$APP" | plutil -p -
-          mkdir -p build/dmg
-          cp -R "$APP" build/dmg/
-          ln -s /Applications build/dmg/Applications
           SHORT_SHA="$(git rev-parse --short HEAD)"
-          hdiutil create -volname "Windowsill" -srcfolder build/dmg -ov -format UDZO \
-            "build/Windowsill-test-${SHORT_SHA}.dmg"
+          scripts/make-dmg.sh "$APP" "build/Windowsill-test-${SHORT_SHA}.dmg"
+          # Check the install window's layout made it in.
+          MOUNT="$(hdiutil attach -nobrowse -readonly "build/Windowsill-test-${SHORT_SHA}.dmg" | tail -1 | cut -f3-)"
+          ls -la "$MOUNT" "$MOUNT/.background"
+          hdiutil detach "$MOUNT" -quiet
           ls -lh build/*.dmg
+
+      # Launches the test build on the runner (a logged-in macOS session) and checks it stays up.
+      # Catches crashes at launch, which compiling alone can't.
+      - name: Smoke test (launch the app)
+        run: |
+          APP=build/DerivedData/Build/Products/Release/Windowsill.app
+          "$APP/Contents/MacOS/Windowsill" > build/smoke.log 2>&1 &
+          PID=$!
+          sleep 20
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "Windowsill is still running after 20 seconds."
+            kill "$PID" || true
+            cat build/smoke.log
+          else
+            echo "::error::Windowsill exited during launch"
+            echo "--- stdout/stderr ---"; cat build/smoke.log
+            echo "--- crash report ---"
+            REPORT="$(ls -t ~/Library/Logs/DiagnosticReports/Windowsill* 2>/dev/null | head -1 || true)"
+            [ -n "$REPORT" ] && head -c 20000 "$REPORT"
+            echo "--- system log ---"
+            log show --last 2m --style compact --predicate 'process == "Windowsill" OR eventMessage CONTAINS "Windowsill"' | tail -80 || true
+            exit 1
+          fi
 
       - name: Upload test DMG
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
