@@ -90,8 +90,8 @@ struct ForcedWeatherTests {
 
     @Test func rawValuesAreStableForPersistence() {
         // Stored in UserDefaults: renaming a case would silently drop users' choices.
-        #expect(ForcedWeather.allCases.map(\.rawValue)
-            == ["snow", "heavySnow", "rain", "drizzle", "storm", "sun", "fog", "clear"])
+        let stored = ["snow", "heavySnow", "rain", "drizzle", "storm", "sun", "fog", "clear"]
+        #expect(ForcedWeather.allCases.map(\.rawValue) == stored)
     }
 
     @Test func sunIsDayAndClearIsNight() {
