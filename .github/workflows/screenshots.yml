@@ -64,14 +64,33 @@ jobs:
           pmset -g therm || true
           # Close anything covering the desktop, then show the wallpaper.
           osascript -e 'tell application "Finder" to close every window' 2>/dev/null || true
-          swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper.png &
-          echo $! > build/wallpaper.pid
-          sleep 8
+
+      - name: Fetch the wallpapers
+        run: |
+          # Real photographs, one to suit each weather (Unsplash License; credits in the README).
+          mkdir -p build/walls
+          fetch() {
+            curl --proto '=https' -fsSL -o "build/walls/$1.jpg" \
+              "https://images.unsplash.com/$2?w=2880&h=1620&fit=crop&crop=entropy&q=85&fm=jpg"
+          }
+          fetch snow  photo-1778084708647-9ee26217bb9e   # Marek Piwnicki: snowy peaks at sunrise
+          fetch rain  photo-1511884642898-4c92249e20b6   # pine watt: Sierra forest in November
+          fetch storm photo-1774861753072-8c9e86d4bbb2   # Veronica White: storm over Herefordshire fields
+          fetch sun   photo-1713386640536-8be56429fa90   # Phil Hearing: fields under a summer sky
+          fetch fog   photo-1702474447694-e8c8dc2508e0   # Fredrik Solli Wandem: forest in fog
+          fetch night photo-1643759080020-765e32bc4edc   # Kevin Derksen: Barnes Lake at night
+          ls -la build/walls
 
       - name: Capture each weather
         run: |
           APP=build/DerivedData/Build/Products/Release/Windowsill.app/Contents/MacOS/Windowsill
           mkdir -p docs/screenshots
+          wall() {
+            pkill -f show-wallpaper 2>/dev/null || true
+            sleep 1
+            swift packaging/screenshots/show-wallpaper.swift "build/walls/$1.jpg" &
+            sleep 10
+          }
           shoot() {
             local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
             "$APP" -onboarding.completed "${ONBOARDED:-YES}" -privacy.hidesFromScreenCapture NO \
@@ -86,18 +105,20 @@ jobs:
             sips -s format jpeg -s formatOptions 88 "build/$name.png" --out "docs/screenshots/$name.jpg" > /dev/null
             echo "captured $name"
           }
+          wall snow
           shoot debug heavySnow full 20 -debug.showsOverlay YES
           shoot snow heavySnow full 40 -demo.fullDrift YES
-          shoot storm storm full 25
-          shoot clear-night clear full 15
           # The welcome panel, as a first launch shows it (snow falling behind the frosted pane).
           ONBOARDED=NO shoot welcome snow medium 12
-          # Sunlight on a daytime desktop, as people would see it.
-          kill "$(cat build/wallpaper.pid)" || true
-          swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper-day.png &
-          sleep 8
+          wall storm
+          shoot storm storm full 25
+          wall night
+          shoot clear-night clear full 15
+          wall sun
           shoot sun sun full 15
+          wall fog
           shoot fog fog full 20
+          wall rain
           # Long enough for drops to gather on the glass.
           shoot rain rain full 35
           ls -la docs/screenshots

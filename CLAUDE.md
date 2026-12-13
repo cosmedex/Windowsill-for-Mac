@@ -172,7 +172,8 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
     `scripts/install.sh` (curl → no quarantine, so no Gatekeeper prompt; verifies `SHA256SUMS`).
     The Release workflow switches to signed + notarized automatically once the secrets exist.
 39. **README screenshots are real captures**, made by `.github/workflows/screenshots.yml` on a
-    GitHub Mac with original wallpapers (`scripts/make-wallpaper.py`). Launch options for that:
+    GitHub Mac over real Unsplash photographs, one per weather, fetched by the workflow (credits in
+    the README). Launch options for that:
     `-demo.fullDrift YES`, `-demo.ignoreReduceMotion YES` (the runners have Reduce Motion on),
     `-privacy.hidesFromScreenCapture NO`, `-scene.forcedWeather …`, `-scene.intensity …`.
 40. **Light is additive** (colour with little alpha), so sun and glows brighten rather than tint
