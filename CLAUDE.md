@@ -192,6 +192,21 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
     requests a batch id; a saved drift older than 24 h isn't restored.
 45. **Releases carry build provenance** (GitHub attestations) and the installer verifies it when `gh`
     is available. Signing keychains are created per step and deleted immediately.
+46. **Snow looks like snow:** the drift's shape varies by a fixed per-position catchment (hummocks over
+    minutes), and the pile shader carves lumps, crumbs, blue shade, lit faces and glints on top of
+    the heightfield, fixed to the screen so nothing shimmers. Flakes have irregular outlines, flutter,
+    and rare big out-of-focus clumps.
+47. **The screen is a pane of glass:** raindrops bead, sit, run and dry (CPU particles, kind 2);
+    frost feathers in from the corners below freezing (polar noise, never grid-aligned; a still frame).
+    Both have their own toggles. Sunbeams appear only when the sun is low; dry days show real cloud
+    cover. No screen capture is used for any of it.
+48. **Welcome is a frosted pane with a live preview**, two steps (place, then intensity on the real
+    desktop), dissolves on Done (spilling snow when it's snowing), then points at the menu bar icon.
+49. **App icon "First light"** (`scripts/make-icon.py`, Pillow + numpy): dawn sky, big low sun, lumpy
+    drifts, a whisper of glass (one sheen, corner frost) so macOS 26's own glass doesn't double it.
+    The mounted DMG uses it as its volume icon.
+50. **Adoption is counted without the app:** weekly public GitHub numbers on a `stats` branch and an
+    optional cookieless GoatCounter on the landing page (`docs/TRACKING.md`). The app never phones home.
 
 ## Open product questions
 
@@ -220,4 +235,4 @@ person at the Mac (see the checklist in the last hand-over).
 7. Courtesy ✅ 8. README, RELEASING, release workflow, Sparkle, Homebrew cask ✅
 9. Overlay mode + window caps ✅ 10. Sun, fog, storm, night + moon, App Store prep ✅
 
-Not yet done: performance measured on real hardware; app icon; hero GIF; signing secrets.
+Not yet done: performance measured on real hardware; hero GIF; signing secrets.
