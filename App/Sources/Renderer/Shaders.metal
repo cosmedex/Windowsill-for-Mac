@@ -139,13 +139,13 @@ fragment float4 particle_fragment(ParticleOut in [[stage_in]],
         float r = length(in.uv) / outline;
         float body = 1.0 - smoothstep(0.86, 1.0, r);
         if (body <= 0.0) { return float4(0.0); }
-        float rim = smoothstep(0.55, 0.95, r) * body;
-        float caustic = smoothstep(0.25, 0.9, in.uv.y) * (1.0 - smoothstep(0.7, 0.98, r)) * 0.55;
-        float highlight = 1.0 - smoothstep(0.0, 0.32, length(in.uv - float2(0.34, -0.4)));
+        float rim = smoothstep(0.6, 0.95, r) * body;
+        float caustic = smoothstep(0.25, 0.9, in.uv.y) * (1.0 - smoothstep(0.7, 0.98, r)) * 0.7;
+        float highlight = 1.0 - smoothstep(0.0, 0.3, length(in.uv - float2(0.34, -0.4)));
         float light = mix(0.45, 1.0, u.daylight);
         // Premultiplied: the meniscus darkens (alpha, no colour), the light adds colour.
-        float3 add = u.rainTint.rgb * (caustic * 0.5 + highlight * 0.95) * light + u.rainTint.rgb * 0.06 * body;
-        float darken = rim * 0.22 + body * 0.05;
+        float3 add = u.rainTint.rgb * (caustic * 0.5 + highlight * 0.95) * light + u.rainTint.rgb * 0.16 * body;
+        float darken = rim * 0.3 + body * 0.06;
         return float4(add * in.alpha, saturate(darken + max(caustic * 0.3, highlight * 0.8)) * in.alpha);
     } else {
         // Rain: a thin streak, brightest at the head, fading along its motion blur.
@@ -346,16 +346,21 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         float edge = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
         float2 nearest = float2(p.x < size.x * 0.5 ? 0.0 : size.x, p.y < size.y * 0.5 ? 0.0 : size.y);
         float corner = length(p - nearest);
-        float reach = (70.0 + 150.0 * u.frost) * min(u.light, 1.3);
-        float distanceIn = min(corner * 0.55, edge * 1.8);
-        if (distanceIn < reach + 80.0) {
-            float ragged = (fbm(p / 34.0) - 0.5) * 110.0 + (valueNoise(p / 7.0) - 0.5) * 18.0;
-            float mask = 1.0 - smoothstep(reach * 0.35, reach, distanceIn + ragged);
-            // Fern-like crystal lines: sharp ridges of noise, at two scales.
-            float ridgeA = 1.0 - abs(valueNoise(p / 11.0) * 2.0 - 1.0);
-            float ridgeB = 1.0 - abs(valueNoise(p / 4.5 + 7.0) * 2.0 - 1.0);
-            float crystal = pow(ridgeA, 7.0) * 0.7 + pow(ridgeB, 9.0) * 0.5;
-            float a = mask * (0.06 + 0.3 * crystal) * min(u.frost, 1.0);
+        float reach = (40.0 + 110.0 * u.frost) * min(u.light, 1.2);
+        // In the corners, running a little way along the edges near them.
+        float distanceIn = min(corner * 0.6, edge * 4.0 + corner * 0.35);
+        if (distanceIn < reach + 60.0) {
+            float ragged = (fbm(p / 48.0) - 0.5) * 70.0;
+            float mask = 1.0 - smoothstep(reach * 0.25, reach, distanceIn + ragged);
+            // Feathers radiate from the corner: noise in polar coordinates, sharpened into fine
+            // needles at two scales (no grid-aligned noise, which reads as a maze).
+            float2 rel = p - nearest;
+            float r = length(rel);
+            float angle = atan2(abs(rel.y), abs(rel.x));
+            float coarse = fbm(float2(angle * 38.0, r / 22.0));
+            float fine = fbm(float2(angle * 71.0 + 3.0, r / 12.0));
+            float crystal = pow(1.0 - abs(coarse * 2.0 - 1.0), 10.0) * 0.6 + pow(1.0 - abs(fine * 2.0 - 1.0), 14.0) * 0.4;
+            float a = (mask * mask * 0.14 + mask * crystal * 0.22) * min(u.frost, 1.0);
             float3 frostColor = mix(float3(0.70, 0.78, 0.92), float3(0.90, 0.95, 1.0), u.daylight);
             color = color * (1.0 - a) + frostColor * a;
             alpha = alpha * (1.0 - a) + a;

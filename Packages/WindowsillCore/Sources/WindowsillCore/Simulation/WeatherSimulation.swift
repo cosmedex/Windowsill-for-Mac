@@ -253,7 +253,7 @@ public struct WeatherSimulation: Sendable {
             var b = beads[i]
             if !b.active {
                 if beadSpawnCredit >= 1 {
-                    spawnBead(&b, size: rng.nextFloat(in: 2.2...7.5) * (rng.nextFloat() < 0.12 ? 1.5 : 1))
+                    spawnBead(&b, size: rng.nextFloat(in: 3.5...11) * (rng.nextFloat() < 0.12 ? 1.5 : 1))
                     beadSpawnCredit -= 1
                     beads[i] = b
                 }
@@ -276,7 +276,7 @@ public struct WeatherSimulation: Sendable {
                 }
                 if b.y > height + b.size * 2 { b.active = false }
             } else if b.life > b.frequency {
-                if b.size > 6.2 && rng.nextFloat() < 0.55 {
+                if b.size > 8.5 && rng.nextFloat() < 0.55 {
                     b.vy = 6
                 } else {
                     b.frequency = .infinity  // stays until it dries
