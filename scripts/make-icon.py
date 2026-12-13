@@ -107,19 +107,24 @@ def sky():
     shape defined on light backgrounds; the pale aqua band keeps blue and peach from meeting in
     grey or violet."""
     return gradient([(0.00, (44, 116, 164)), (0.12, (52, 126, 172)), (0.32, (96, 164, 198)),
-                     (0.44, (156, 204, 214)), (0.53, (214, 230, 218)), (0.59, (255, 226, 190)),
-                     (0.65, (255, 204, 158)), (0.74, (255, 192, 146)), (1.0, (255, 200, 160))])
+                     (0.42, (146, 198, 216)), (0.5, (230, 232, 222)), (0.555, (255, 222, 184)),
+                     (0.62, (255, 200, 150)), (0.72, (255, 188, 140)), (1.0, (255, 200, 160))])
 
 
 def sun(art):
     sx, sy, sr = (k(v) for v in SUN)
     d = np.sqrt((XX - sx) ** 2 + (YY - sy) ** 2)
     # Wide warm bloom over the horizon, then a tighter inner glow, then the disc.
-    art = over(art, (255, 184, 128), np.clip(1 - d / k(520), 0, 1) ** 2.2 * 0.55)
-    art = over(art, (255, 226, 184), np.clip(1 - d / k(250), 0, 1) ** 1.6 * 0.8)
+    # Light adds (a screen blend), so the warm bloom brightens the aqua instead of greying it.
+    def screen(base, colour, a):
+        c = np.asarray(colour, np.float32) * a[..., None]
+        return 255 - (255 - base) * (255 - c) / 255
+
+    art = screen(art, (255, 160, 96), np.clip(1 - d / k(440), 0, 1) ** 2.0 * 0.42)
+    art = screen(art, (255, 178, 104), np.clip(1 - d / k(200), 0, 1) ** 2.0 * 0.36)
     disc = np.clip((sr - d) / k(1.6) + 0.5, 0, 1)
-    limb = np.clip(d / sr, 0, 1) ** 3  # a faintly warmer limb, as a low sun has
-    colour = np.stack([np.full_like(d, 255), 250 - 14 * limb, 236 - 40 * limb], -1)
+    limb = np.clip(d / sr, 0, 1) ** 8  # a faintly warmer limb, as a low sun has
+    colour = np.stack([np.full_like(d, 255), 252 - 10 * limb, 242 - 26 * limb], -1)
     return art * (1 - disc[..., None]) + colour * disc[..., None]
 
 
@@ -135,110 +140,85 @@ def _unit(v):
     return v / np.linalg.norm(v)
 
 
-SKY_DIR = _unit((0, -1, 0.55))  # light from the open sky above (x right, y down, z toward the viewer)
+SKY_DIR = _unit((0, -1, 0.6))  # light from the open sky above (x right, y down, z toward the viewer)
 
 
-class Drift:
-    """One bank of snow, painted the way an illustrator would: a body, then a row of soft lumps
-    along its crest. Each lump is shaded as a flattened ellipsoid, lit by the sky from above and
-    grazed by the low sun from behind, so its top glows warm and its underside turns cool blue."""
+def drift(art, top, lumps, shadow, sky_lit, sun_lit, seed, lip=30, undercut=None, sun_reach=260,
+          ripple=0.0, haze=None, soft=0.3, deep=(40, 260, 0.3)):
+    """Paint one bank of snow over `art`, shaded as a surface.
 
-    def __init__(self, shadow, sky_lit, sun_lit, sun_reach=260, haze=None):
-        self.col = np.zeros((S, S, 3), np.float32)
-        self.alpha = np.zeros((S, S), np.float32)
-        self.shadow = np.asarray(shadow, np.float32)
-        self.sky_lit = np.asarray(sky_lit, np.float32)
-        self.sun_lit = np.asarray(sun_lit, np.float32)
-        self.sun_reach = sun_reach
-        self.haze = haze
+    The bank is a relief (height toward the viewer, in units) built from a body and a row of
+    lumps joined by a smooth maximum, so lumps merge with soft creases instead of seams. The body
+    rolls over at the crest; with an undercut, it dips just below the lip so that band faces down,
+    out of the light: an overhang. Light: sky from above, the low sun grazing from the side and a
+    little behind, so crests glow warm and hollows go cool blue.
 
-    def reach(self, x):
-        return 0.3 + 0.7 * math.exp(-((x - SUN[0]) / self.sun_reach) ** 2)
+    top: crest guide per pixel column (units). lumps: [(x, y, rx, ry), ...].
+    """
+    t = k(top)[None, :]
+    d = (YY - t) / K  # depth below the guide, in units
+    dp = np.maximum(d, 0)
+    body = lip * (1 - np.exp(-dp / (lip * 0.3))) + 0.22 * dp
+    if undercut is not None:
+        uc = np.asarray(undercut(UX), np.float32)[None, :] if callable(undercut) else undercut
+        body -= uc * lip * np.exp(-((dp - lip * 1.1) / (lip * 0.45)) ** 2)
+    body = np.where(d < 0, d * 3.0, body)
+    if ripple:  # faint wind-sculpted undulation across the face
+        wave = value_noise(9, 16, seed) + 0.5 * value_noise(18, 30, seed + 1)
+        body += (wave - 0.75) * ripple * smoothstep(lip * 0.5, lip * 2.5, dp)
 
-    def body(self, top, fade=160):
-        """Fill below a top line (1024-unit y per pixel column); sky-lit, cooling with depth."""
-        t = k(top)[None, :]
-        a = np.clip((YY - t) / k(0.8) + 0.5, 0, 1)
-        d = np.maximum((YY - t) / K, 0)
-        self.face = over(self.sky_lit[None, :], self.shadow, np.array([0.12]))[0]
-        c = over(np.broadcast_to(self.face, (S, S, 3)).copy(), self.shadow, smoothstep(0, fade, d) * 0.45)
-        self._put(c, a)
-
-    def lump(self, cx, cy, rx, ry, shade=0.45):
-        """A soft ellipsoid lump, with a contact shadow on the snow below it."""
-        s = 1.0 if SUN[0] >= cx else -1.0  # the sun's side
-        sun_dir = _unit((0.9 * s, -0.32, -0.3))  # low, to the side, slightly behind
-        # Contact shadow first: a soft, cool darkening offset down and away from the sun.
-        x0, x1 = int(k(cx - rx * 1.6)), int(k(cx + rx * 1.6)) + 1
-        y0, y1 = int(k(cy - ry * 1.2)), int(k(cy + ry * 2.4)) + 1
-        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, S), min(y1, S)
+    acc = np.exp(soft * np.clip(body, -60, None))
+    for cx, cy, rx, ry in lumps:
+        x0, x1 = max(int(k(cx - rx * 1.3)), 0), min(int(k(cx + rx * 1.3)) + 1, S)
+        y0, y1 = max(int(k(cy - ry * 1.3)), 0), min(int(k(cy + ry * 1.3)) + 1, S)
         xs, ys = XX[y0:y1, x0:x1] / K, YY[y0:y1, x0:x1] / K
-        u, v = (xs - cx + s * rx * 0.12) / (rx * 1.04), (ys - cy - ry * 0.42) / (ry * 1.04)
-        r = np.sqrt(u * u + v * v)
-        sh = np.clip(1 - r, 0, 1) ** 0.6 * smoothstep(0.0, 0.5, 1.4 - r) * shade
-        sh = blur_f(np.pad(sh, 0), 0)  # (kept crisp enough; the falloff above is already soft)
-        reg = self.col[y0:y1, x0:x1]
-        a = (sh * self.alpha[y0:y1, x0:x1])[..., None]
-        self.col[y0:y1, x0:x1] = reg * (1 - a) + self.shadow * a
-
-        # The lump itself: a domed cap whose lower half melts into the drift's face, so the row
-        # reads as one lumpy bank rather than separate stones.
         u, v = (xs - cx) / rx, (ys - cy) / ry
-        rr = u * u + v * v
-        cap = np.clip((1 - np.sqrt(rr)) * min(rx, ry) * K + 0.5, 0, 1)
-        below = np.sqrt(np.clip(1 - u * u, 0, 1)) * (1 - smoothstep(0.0, 1.3, v))
-        inside = np.where(v <= 0, cap, below)
-        vv = np.minimum(v, 0)
-        w = np.sqrt(np.clip(1 - u * u - vv * vv, 0, 1))
-        rz = rx * 0.75
-        tilt = np.exp(-np.maximum(v, 0) * 1.8)  # sideways tilt fades down the face
-        n = np.stack([u / rx * tilt, vv / ry, w / rz + (1 - tilt) / rz], -1)
-        n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-6
-        sky = np.clip(n @ SKY_DIR, 0, 1)
-        sun = np.clip(n @ sun_dir, 0, 1) ** 1.5 * self.reach(cx)
-        c = np.broadcast_to(self.shadow, rr.shape + (3,)).copy()
-        c = over(c, self.sky_lit, np.clip(0.3 + 0.9 * sky, 0, 1))
-        c = over(c, self.sun_lit, np.clip(sun * 1.1, 0, 1))
-        c = over(c, self.face, smoothstep(0.0, 0.8, v))
-        full = np.zeros((S, S, 3), np.float32)
-        fa = np.zeros((S, S), np.float32)
-        full[y0:y1, x0:x1], fa[y0:y1, x0:x1] = c, inside
-        self._put(full, fa)
+        r2 = u * u + v * v
+        dc = max(cy - float(top[int(np.clip(k(cx), 0, S - 1))]), 0)
+        base = lip * (1 - math.exp(-dc / (lip * 0.3))) * 0.8  # sit the lump on the bank's surface
+        rz = rx * 0.32
+        z = np.where(r2 < 1, base + rz * np.sqrt(np.clip(1 - r2, 0, 1)), base - rz * 3 * (np.sqrt(r2) - 1))
+        acc[y0:y1, x0:x1] += np.exp(soft * np.clip(z, -60, None))
+    F = np.log(acc) / soft
+    F = blur_f(F, 0.5)
 
-    def underside(self, strength, top=12, depth=70):
-        """The shaded underside below an overhanging lip: cool shadow just beneath the crest,
-        softening downward, so the bank reads as volume."""
-        crest_px = np.argmax(self.alpha > 0.5, axis=0).astype(np.float32)
-        d = (YY - crest_px[None, :]) / K
-        band = smoothstep(top * 0.6, top * 1.4, d) * (1 - smoothstep(top * 1.5, depth, d))
-        a = (band * strength(UX)[None, :] * self.alpha)[..., None]
-        self.col = self.col * (1 - a) + self.shadow * a
+    alpha = np.clip(F * K * 0.5 + 0.5, 0, 1)  # crisp, anti-aliased silhouette where the relief rises
+    fy, fx = np.gradient(F)
+    n = np.stack([-fx * K, -fy * K, np.ones_like(F)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
 
-    def _put(self, c, a):
-        a3 = a[..., None]
-        self.col = self.col * (1 - a3) + c * a3
-        self.alpha = self.alpha + a * (1 - self.alpha)
+    s = np.tanh((SUN[0] - XX / K) / 60)  # which side the sun lies on
+    sun_dir = np.stack([0.9 * s, np.full_like(s, -0.34), np.full_like(s, -0.3)], -1)
+    sun_dir /= np.linalg.norm(sun_dir, axis=-1, keepdims=True)
+    sky = np.clip(n @ SKY_DIR, 0, 1)
+    sun = np.clip(np.sum(n * sun_dir, -1), 0, 1) ** 1.4
+    reach = 0.35 + 0.65 * np.exp(-((XX / K - SUN[0]) / sun_reach) ** 2)
+    bounce = np.clip(n @ _unit((0, 1, 0.3)), 0, 1)
 
-    def onto(self, art, seed):
-        col = self.col
-        if self.haze:
-            col = over(col, self.haze[0], self.haze[1])
-        rng = np.random.default_rng(seed)
-        col = col + (blur_f(rng.normal(0, 1, (S, S)), 0.4) * 2.4)[..., None]  # fine powder grain
-        a = self.alpha[..., None]
-        return art * (1 - a) + col * a
+    col = np.empty((S, S, 3), np.float32)
+    col[:] = np.asarray(shadow, np.float32)
+    col = over(col, sky_lit, np.clip(0.12 + 0.95 * sky + 0.35 * bounce, 0, 1))
+    col = over(col, sun_lit, np.clip(sun * reach * 1.15, 0, 1))
+    col = over(col, sun_lit, np.clip(-n[..., 1], 0, 1) ** 3 * reach * 0.55)  # warm light along the crests
+    col = over(col, shadow, smoothstep(deep[0], deep[1], dp) * deep[2])  # deep in the drift, less light reaches
+    if haze:
+        col = over(col, haze[0], haze[1])
+    rng = np.random.default_rng(seed)
+    col += (blur_f(rng.normal(0, 1, (S, S)), 0.4) * 2.4)[..., None]  # fine powder grain
+    a = alpha[..., None]
+    return art * (1 - a) + col * a
 
 
-def lumps_along(guide, x0, x1, rx_range, flat, seed, sink=0.25, step=(0.75, 1.15)):
-    """Lumps of varied size along a guide curve (function of x), back to front."""
+def lumps_along(guide, x0, x1, rx_range, flat, seed, sink=0.3, step=(0.5, 0.8)):
+    """Lumps of varied size riding along a crest guide."""
     rng = np.random.default_rng(seed)
     out, x = [], x0
     while x < x1:
         rx = rng.uniform(*rx_range)
         ry = rx * flat * rng.uniform(0.8, 1.15)
-        out.append((x, guide(x) + ry * sink + rng.uniform(-1, 1) * ry * 0.18, rx, ry))
+        out.append((x, guide(x) + ry * sink + rng.uniform(-1, 1) * ry * 0.2, rx, ry))
         x += rx * rng.uniform(*step)
-    return sorted(out, key=lambda l: l[1])
+    return out
 
 
 def scene():
@@ -246,35 +226,30 @@ def scene():
     art = sun(art)
 
     # Far ridge: low, hazy, warm with distance.
-    far = Drift(shadow=(226, 208, 206), sky_lit=(255, 238, 226), sun_lit=(255, 230, 204),
-                haze=((255, 224, 198), 0.3))
     g = lambda x: 666 + 5 * math.sin(x / 70 + 1.0)
-    far.body(np.array([g(x) + 3 for x in UX]), fade=60)
-    for l in lumps_along(g, 60, 990, (60, 110), 0.14, seed=21, step=(0.6, 0.9)):
-        far.lump(*l, shade=0.0)
-    art = far.onto(art, 21)
+    top = np.array([g(x) for x in UX], np.float32)
+    art = drift(art, top, lumps_along(g, 60, 990, (60, 110), 0.12, seed=21, sink=0.6),
+                shadow=(226, 206, 204), sky_lit=(255, 238, 226), sun_lit=(255, 228, 200), seed=21, lip=8,
+                haze=((255, 224, 198), 0.32))
 
     # Middle drift: rises toward the right and buries the bottom of the sun.
-    mid = Drift(shadow=(128, 162, 212), sky_lit=(242, 247, 253), sun_lit=(255, 224, 186), sun_reach=220)
     g = lambda x: 716 - 30 * min(max((x - 100) / 824, 0), 1)
-    mid.body(np.array([g(x) + 6 for x in UX]))
-    for l in lumps_along(g, 60, 1000, (40, 80), 0.3, seed=33, step=(0.55, 0.85)):
-        mid.lump(*l, shade=0.25)
-    mid.underside(lambda x: 0.32 + 0 * x, top=10, depth=44)
-    art = mid.onto(art, 33)
+    top = np.array([g(x) for x in UX], np.float32)
+    art = drift(art, top, lumps_along(g, 40, 1000, (24, 64), 0.3, seed=33, step=(0.45, 0.9)),
+                shadow=(124, 158, 210), sky_lit=(240, 246, 253), sun_lit=(255, 214, 170), seed=33,
+                lip=16, undercut=0.3, sun_reach=240, ripple=4, deep=(14, 110, 0.6))
 
     # Front drift, the hero: a bold swell high on the left, lumps along its crest, an overhanging
-    # lip with a blue underside, sweeping down to the right.
-    front = Drift(shadow=(102, 140, 204), sky_lit=(243, 248, 253), sun_lit=(255, 228, 194), sun_reach=320)
+    # lip with a cool underside, sweeping down to the right.
     g = lambda x: 852 - 166 * math.exp(-((x - 230) / 280) ** 2) + 8 * min(max((x - 600) / 324, 0), 1)
-    front.body(np.array([g(x) + 8 for x in UX]), fade=200)
-    for l in lumps_along(g, 40, 1010, (56, 110), 0.3, seed=47, sink=0.3, step=(0.55, 0.85)):
-        front.lump(*l, shade=0.3)
-    front.underside(lambda x: 0.75 * np.exp(-((x - 260) / 300) ** 2) + 0.2, top=16, depth=90)
-    art = front.onto(art, 47)
+    top = np.array([g(x) for x in UX], np.float32)
+    art = drift(art, top, lumps_along(g, 30, 1010, (26, 90), 0.34, seed=47, step=(0.4, 0.85)),
+                shadow=(90, 128, 196), sky_lit=(242, 247, 253), sun_lit=(255, 216, 172), seed=47,
+                lip=30, undercut=lambda x: 0.25 + 0.85 * np.exp(-((x - 250) / 190) ** 2),
+                sun_reach=360, ripple=14)
 
     # A firmer bottom edge: the snow at the very bottom sits in the drift's own shade.
-    art = over(art, (98, 134, 192), smoothstep(820, 924, YY / K) ** 1.5 * 0.32)
+    art = over(art, (98, 134, 192), smoothstep(800, 924, YY / K) ** 1.5 * 0.42)
     return art
 
 
@@ -284,14 +259,36 @@ def glass(art, mask_arr):
     sheen = np.exp(-((u - 0.36) / 0.08) ** 2) * 0.06 * np.clip(1.15 - YY / S, 0, 1)
     art = over(art, (255, 255, 255), sheen * mask_arr)
 
-    # Frost: a faint crystalline bloom in the corner, feathering out unevenly.
+    # Frost: a few fern-like feathers growing in from the top-left corner, over a faint bloom.
     cx, cy = k(100), k(100)
-    r = np.sqrt((XX - cx) ** 2 + (YY - cy) ** 2) / k(300)
-    edge = value_noise(10, 10, 92) * 0.35  # uneven reach
-    reach = np.clip(1 - r - edge + 0.15, 0, 1) ** 1.6
-    crystals = blur_f(value_noise(160, 160, 91), 1.0) ** 1.5
-    frost = reach * (0.55 + 0.45 * crystals)
-    art = over(art, (244, 250, 253), np.clip(frost, 0, 1) * 0.2 * mask_arr)
+    r = np.sqrt((XX - cx) ** 2 + (YY - cy) ** 2) / k(250)
+    art = over(art, (240, 248, 252), np.clip(1 - r, 0, 1) ** 2 * 0.1 * mask_arr)
+    ferns = Image.new("L", (S, S), 0)
+    fd = ImageDraw.Draw(ferns)
+    rng = np.random.default_rng(5)
+
+    def frond(x, y, ang, length, width, depth):
+        steps = max(int(length / 4), 2)
+        px, py = x, y
+        for i in range(1, steps + 1):
+            a = ang + 0.12 * math.sin(i * 0.35 + depth * 2)
+            nx, ny = px + math.cos(a) * length / steps, py + math.sin(a) * length / steps
+            fd.line((k(px), k(py), k(nx), k(ny)), fill=int(255 * (1 - i / (steps + 2))), width=max(int(k(width)), 1))
+            if depth > 0 and i < steps - 1 and i % (2 if depth > 1 else 1) == 0:
+                rest = length * (1 - i / steps)
+                for side in (-1, 1):  # short barbs swept toward the tip, like frost on a pane
+                    frond(nx, ny, a + side * rng.uniform(0.6, 0.8), rest * rng.uniform(0.18, 0.28),
+                          width * 0.75, depth - 1)
+            px, py = nx, ny
+
+    # Roots along the rounded corner, pointing inward.
+    for t, length in ((0.12, 100), (0.38, 140), (0.68, 115)):
+        th = math.pi + t * math.pi / 2  # along the corner arc, from the left edge to the top edge
+        rx, ry = 100 + 185 + math.cos(th) * 185, 100 + 185 + math.sin(th) * 185
+        inward = th + math.pi + rng.uniform(-0.25, 0.25)
+        frond(rx, ry, inward, length, 1.2, 2)
+    ferns = np.array(ferns.filter(ImageFilter.GaussianBlur(k(0.5)))).astype(np.float32) / 255
+    art = over(art, (246, 251, 254), ferns * 0.26 * mask_arr)
     return art
 
 
@@ -367,29 +364,42 @@ def dock(master, wallpaper, w=1000, h=360, size=128):
 
 
 def preview(master):
+    """Contact sheet: 16–512 px on light and dark, the small sizes magnified pixel for pixel, and
+    the icon in a Dock over the day and dusk wallpapers."""
     sizes = [16, 32, 64, 128, 256, 512]
     W = 40 + sum(sizes) + 24 * (len(sizes) - 1) + 40
-    row_h = 512 + 80
-    dock_h = 360
-    sheet = Image.new("RGBA", (W, row_h * 2 + dock_h * 2 + 40), (246, 246, 248, 255))
+    row_h, zoom_h, dock_h = 512 + 80, 128 + 70, 300
+    H = row_h * 2 + zoom_h * 2 + (dock_h + 20) * 2 + 20
+    sheet = Image.new("RGBA", (W, H), (246, 246, 248, 255))
     d = ImageDraw.Draw(sheet)
-    d.rectangle((0, row_h, W, row_h * 2), fill=(30, 31, 36, 255))
     f = font(18)
-    for row, label_col in ((0, (90, 90, 100)), (1, (190, 190, 200))):
+    dark = (30, 31, 36, 255)
+    y = 0
+    for bg, label_col in (((246, 246, 248, 255), (90, 90, 100)), (dark, (190, 190, 200))):
+        d.rectangle((0, y, W, y + row_h), fill=bg)
         x = 40
         for s in sizes:
-            img = sized(master, s)
-            y = row * row_h + 40 + (512 - s) // 2
-            sheet.alpha_composite(img, (x, y))
+            sheet.alpha_composite(sized(master, s), (x, y + 40 + (512 - s) // 2))
             text = f"{s}"
-            d.text((x + s / 2 - d.textlength(text, font=f) / 2, row * row_h + 40 + 512 + 10), text, font=f,
-                   fill=label_col)
+            d.text((x + s / 2 - d.textlength(text, font=f) / 2, y + 40 + 512 + 10), text, font=f, fill=label_col)
             x += s + 24
+        y += row_h
+    # The small sizes magnified pixel for pixel: what Finder lists and Spotlight really show.
+    for bg, label_col in (((246, 246, 248, 255), (90, 90, 100)), (dark, (190, 190, 200))):
+        d.rectangle((0, y, W, y + zoom_h), fill=bg)
+        x = 40
+        for s in (16, 32, 64):
+            tile = Image.new("RGBA", (s, s), bg)
+            tile.alpha_composite(sized(master, s))
+            sheet.alpha_composite(tile.resize((128, 128), Image.NEAREST), (x, y + 24))
+            text = f"{s} px, magnified"
+            d.text((x, y + 24 + 128 + 8), text, font=f, fill=label_col)
+            x += 128 + 60
+        y += zoom_h
     shots = os.path.join(ROOT, "packaging/screenshots")
-    dw = (W - 60) // 2
-    for i, name in enumerate(("wallpaper-day.png", "wallpaper.png")):
-        sheet.alpha_composite(dock(master, os.path.join(shots, name), w=dw, h=dock_h),
-                              (20 + i * (dw + 20), row_h * 2 + 20))
+    for name in ("wallpaper-day.png", "wallpaper.png"):
+        sheet.alpha_composite(dock(master, os.path.join(shots, name), w=W - 40, h=dock_h), (20, y + 20))
+        y += dock_h + 20
     return sheet.convert("RGB")
 
 
