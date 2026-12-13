@@ -128,8 +128,8 @@ final class MetalSceneRenderer: SceneRenderer {
         let night = SIMD3<Float>(0.72, 0.79, 0.93)
         let snowDay = SIMD3<Float>(1, 1, 1)
         let snow = night + (snowDay - night) * day
-        let rainDay = SIMD3<Float>(0.78, 0.83, 0.9)
-        let rainNight = SIMD3<Float>(0.55, 0.62, 0.76)
+        let rainDay = SIMD3<Float>(0.86, 0.9, 0.96)
+        let rainNight = SIMD3<Float>(0.68, 0.74, 0.86)
         let rain = rainNight + (rainDay - rainNight) * day
         return FrameUniforms(
             viewportSize: viewport, time: time, daylight: day, snowTint: SIMD4(snow, 1), rainTint: SIMD4(rain, 1))
@@ -155,17 +155,18 @@ final class MetalSceneRenderer: SceneRenderer {
             let height = viewport.y
             let fromBottom = -0.15 * height + config.sunHeight * 1.2 * height
             effects.sunCenter = SIMD2(config.sunProgress * width, height - fromBottom)
-            effects.sunRadius = max(width, height) * 0.7
-            // Warm white at midday, amber near sunrise and sunset.
-            let midday = SIMD3<Float>(1.0, 0.93, 0.78)
-            let low = SIMD3<Float>(1.0, 0.68, 0.42)
+            effects.sunRadius = max(width, height) * 0.6
+            // Golden at midday, amber near sunrise and sunset. Saturated on purpose: a pale glow
+            // over a dark wallpaper reads as grey haze rather than sunlight.
+            let midday = SIMD3<Float>(1.0, 0.84, 0.56)
+            let low = SIMD3<Float>(1.0, 0.6, 0.34)
             let color = midday + (low - midday) * config.sunWarmth
             effects.sunColor = SIMD4(color, 1)
-            effects.sunIntensity = min(config.sun * 0.14 * frame.lightIntensity, 0.3)
+            effects.sunIntensity = min(config.sun * 0.2 * frame.lightIntensity, 0.42)
         }
 
         if config.moon > 0.001 {
-            effects.moonVisible = config.moon * (1 - config.daylight)
+            effects.moonVisible = min(1, config.moon * (1 - config.daylight) * frame.lightIntensity)
             effects.moonPhase = config.moonPhase
             effects.moonRadius = 16
             effects.moonCenter = SIMD2(viewport.x * 0.78, max(64, viewport.y * 0.12))

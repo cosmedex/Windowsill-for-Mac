@@ -188,7 +188,8 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
 
     if (u.sunIntensity > 0.001) {
         float d = length(p - u.sunCenter) / u.sunRadius;
-        float glow = exp(-d * d * 2.2) * u.sunIntensity;
+        // A luminous core inside a wide, soft halo.
+        float glow = (exp(-d * d * 7.0) * 0.55 + exp(-d * d * 1.8) * 0.45) * u.sunIntensity;
         color += u.sunColor.rgb * glow;
         alpha += glow;
     }
@@ -209,7 +210,7 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
             float twinkle = 0.65 + 0.35 * sin(u.time * (0.35 + h * 0.6) + h * 40.0);
             float fade = 1.0 - smoothstep(0.1, 0.6, fromTop);
             float star = (1.0 - smoothstep(radius * 0.35, radius, length(p - starCentre))) * twinkle * fade;
-            float a = star * 0.55 * u.stars;
+            float a = star * 0.55 * u.stars * min(u.light, 1.4);
             color = color * (1.0 - a) + float3(0.92, 0.94, 1.0) * a;
             alpha = alpha * (1.0 - a) + a;
         }

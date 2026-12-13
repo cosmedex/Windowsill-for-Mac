@@ -357,7 +357,7 @@ public struct WeatherSimulation: Sendable {
         p.active = true
         let r = rng.nextFloat()
         p.depth = r * r
-        p.size = 0.7 + 0.9 * p.depth
+        p.size = 0.9 + 1.0 * p.depth
         p.x = rng.nextFloat(in: -margin...(width + margin))
         p.y = -rng.nextFloat() * 120 - 20
     }
@@ -407,7 +407,7 @@ public struct WeatherSimulation: Sendable {
             let length = streakLength(p, weight: rainWeight)
             buffer[n] = ParticleInstance(
                 position: SIMD2(p.x, p.y - length / 2), size: SIMD2(p.size, length),
-                direction: SIMD2(p.vx, max(p.vy, 1)), alpha: (0.16 + 0.34 * p.depth) * intensity, kind: 1,
+                direction: SIMD2(p.vx, max(p.vy, 1)), alpha: (0.22 + 0.42 * p.depth) * intensity, kind: 1,
                 softness: 0)
             n += 1
         }
