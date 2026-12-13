@@ -91,7 +91,8 @@ public enum SolarPosition {
                     var low = inside
                     var high = candidate
                     for _ in 0..<12 {
-                        let middle = Date(timeIntervalSince1970: (low.timeIntervalSince1970 + high.timeIntervalSince1970) / 2)
+                        let middle = Date(
+                            timeIntervalSince1970: (low.timeIntervalSince1970 + high.timeIntervalSince1970) / 2)
                         if elevation(middle) > horizon { low = middle } else { high = middle }
                     }
                     return low
@@ -100,7 +101,8 @@ public enum SolarPosition {
             }
             return noon.addingTimeInterval(direction * 12 * 3600)
         }
-        return DaylightSpan(sunrise: crossing(direction: -1), sunset: crossing(direction: 1), noonElevation: noonElevation)
+        return DaylightSpan(
+            sunrise: crossing(direction: -1), sunset: crossing(direction: 1), noonElevation: noonElevation)
     }
 
     static func radians(_ degrees: Double) -> Double { degrees * .pi / 180 }
