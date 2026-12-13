@@ -168,6 +168,16 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
     `scripts/make-dmg-backdrop.py`, `packaging/dmg/make-background.swift`) so they're reproducible
     and editable. The DMG is a snowy dusk; its mid-tone sky keeps Finder's labels readable in both
     light and dark appearance.
+38. **Free distribution:** without a Developer ID, releases are unsigned and installed with
+    `scripts/install.sh` (curl → no quarantine, so no Gatekeeper prompt; verifies `SHA256SUMS`).
+    The Release workflow switches to signed + notarized automatically once the secrets exist.
+39. **README screenshots are real captures**, made by `.github/workflows/screenshots.yml` on a
+    GitHub Mac with original wallpapers (`scripts/make-wallpaper.py`). Launch options for that:
+    `-demo.fullDrift YES`, `-demo.ignoreReduceMotion YES` (the runners have Reduce Motion on),
+    `-privacy.hidesFromScreenCapture NO`, `-scene.forcedWeather …`, `-scene.intensity …`.
+40. **Light is additive** (colour with little alpha), so sun and glows brighten rather than tint
+    toward grey. Any pixel that adds colour keeps alpha ≥ 1/255: macOS drops alpha-0 pixels, which
+    otherwise left a hard edge where the glow faded out. The light pass is dithered against banding.
 
 ## Open product questions
 
