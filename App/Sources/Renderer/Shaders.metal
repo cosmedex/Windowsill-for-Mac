@@ -200,7 +200,7 @@ vertex PileOut pile_vertex(uint vid [[vertex_id]],
 // (no time), so the drift keeps its shape, and they scale with depth, so a dusting stays a dusting.
 static float snowCrest(float x, float depth) {
     float grown = saturate(depth / 10.0);
-    float hummocks = (fbm(float2(x / 52.0, 3.7)) - 0.5) * 0.36 * depth;
+    float hummocks = (fbm(float2(x / 52.0, 3.7)) - 0.5) * 0.36 * min(depth, 26.0);
     float clumps = (valueNoise(float2(x / 13.0, 9.1)) - 0.5) * 2.8 * grown;
     float crumbs = (valueNoise(float2(x / 4.3, 1.3)) - 0.5) * 1.1 * grown;
     return max(depth + hummocks + clumps + crumbs, 0.0);

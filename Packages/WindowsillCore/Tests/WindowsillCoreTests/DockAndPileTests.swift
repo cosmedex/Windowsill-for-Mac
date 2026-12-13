@@ -148,6 +148,27 @@ struct HeightfieldTests {
         #expect(field.maxHeight == 0)
     }
 
+    @Test func snowBanksAgainstTheDocksEnds() {
+        let field = field(dock: bottomDock())
+        let dock = bottomDock()
+        let justOutside = Int((Float(dock.rect.maxX) + 8) / field.columnWidth)
+        let farAway = field.count - 2
+        // Beside the Dock the snow lies on the ground and can bank up high against it.
+        #expect(field.baseline[justOutside] == 0)
+        #expect(field.capacity[justOutside] > 50)
+        #expect(field.capacity[farAway] < 24)
+    }
+
+    @Test func snowSlidesOffTheDocksEnds() {
+        var field = field(dock: bottomDock())
+        let dock = bottomDock()
+        let lastInside = Int((Float(dock.rect.maxX) - 1) / field.columnWidth)
+        for _ in 0..<200 { field.deposit(atX: Float(lastInside) * field.columnWidth, amount: 1) }
+        for _ in 0..<200 { field.relax() }
+        // The surface steps down no more than the angle of repose allows where snow remains.
+        #expect(field.heights[lastInside + 1] > 0)
+    }
+
     @Test func surfaceIncludesBaseline() {
         var field = field(dock: bottomDock())
         #expect(field.surface(atX: 756) == 70)
@@ -182,9 +203,11 @@ struct HeightfieldTests {
     @Test func restoreClampsToCapacity() {
         var field = field(dock: bottomDock())
         field.restore(heights: Array(repeating: 100, count: field.count))
-        #expect(field.maxHeight <= 24)
+        let limit = field.capacity.max() ?? 0
+        #expect(field.maxHeight <= limit)
+        #expect(zip(field.heights, field.capacity).allSatisfy { $0 <= $1 })
         field.restore(heights: [1, 2, 3])  // wrong size: ignored
-        #expect(field.maxHeight <= 24)
+        #expect(field.maxHeight <= limit)
     }
 }
 
@@ -216,7 +239,7 @@ struct DemoDriftTests {
         var field = Heightfield(width: 1512)
         field.configure(dock: dock, screenWidth: 1512, maxVisibleHeight: 22)
         field.fill(fraction: 0.85)
-        #expect(field.maxHeight <= 22)
+        #expect(zip(field.heights, field.capacity).allSatisfy { $0 <= $1 + 0.001 })
         #expect(field.maxHeight > 15)
         #expect(field.heights[field.count / 2] > field.heights[1])
     }

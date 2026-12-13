@@ -172,7 +172,11 @@ final class MetalSceneRenderer: SceneRenderer {
             effects.moonVisible = min(1, config.moon * (1 - config.daylight) * frame.lightIntensity)
             effects.moonPhase = config.moonPhase
             effects.moonRadius = 16
-            effects.moonCenter = SIMD2(viewport.x * 0.78, max(64, viewport.y * 0.12))
+            // Rises at the left, crosses the top, sets at the right, staying in the upper part of
+            // the screen where the sky would be.
+            let x = viewport.x * (0.06 + 0.88 * config.moonProgress)
+            let y = viewport.y * (0.5 - 0.4 * config.moonHeight)
+            effects.moonCenter = SIMD2(x, max(64, y))
         }
         return effects
     }

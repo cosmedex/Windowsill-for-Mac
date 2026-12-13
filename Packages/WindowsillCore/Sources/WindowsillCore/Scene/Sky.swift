@@ -127,3 +127,54 @@ public enum MoonPhase {
         (1 - cos(2 * .pi * phase)) / 2
     }
 }
+
+/// The moon's place in the sky, computed locally (a low-precision lunar theory, good to about a
+/// degree). Like the sun, it crosses the screen from moonrise (left) over the top to moonset (right).
+public enum MoonPosition {
+    public struct Path: Equatable, Sendable {
+        /// Degrees above the horizon.
+        public var altitude: Double
+        /// 0 at moonrise, 0.5 at its highest, 1 at moonset; nil while it's below the horizon.
+        public var progress: Double?
+        /// Altitude relative to the highest it gets today, 0…1.
+        public var height: Double
+    }
+
+    public static func path(at date: Date, latitude: Double, longitude: Double) -> Path {
+        let d = date.timeIntervalSince1970 / 86_400 + 2_440_587.5 - 2_451_545
+        let r = SolarPosition.radians
+        let meanLongitude = r(218.316 + 13.176396 * d)
+        let meanAnomaly = r(134.963 + 13.064993 * d)
+        let argumentOfLatitude = r(93.272 + 13.229350 * d)
+        let lambda = meanLongitude + r(6.289) * sin(meanAnomaly)
+        let beta = r(5.128) * sin(argumentOfLatitude)
+        let obliquity = r(23.4397)
+        let rightAscension = atan2(
+            sin(lambda) * cos(obliquity) - tan(beta) * sin(obliquity), cos(lambda))
+        let declination = asin(sin(beta) * cos(obliquity) + cos(beta) * sin(obliquity) * sin(lambda))
+
+        let siderealTime = r(280.16 + 360.9856235 * d + longitude)
+        var hourAngle = (siderealTime - rightAscension + .pi).truncatingRemainder(dividingBy: 2 * .pi)
+        if hourAngle < 0 { hourAngle += 2 * .pi }
+        hourAngle -= .pi  // −π…π, 0 when the moon is highest
+
+        let phi = r(latitude)
+        let altitude = SolarPosition.degrees(
+            asin(sin(phi) * sin(declination) + cos(phi) * cos(declination) * cos(hourAngle)))
+        let maxAltitude = 90 - abs(latitude - SolarPosition.degrees(declination))
+        let height = min(max(altitude / max(maxAltitude, 1), 0), 1)
+
+        // Half the time it's up: the hour angle at which it rises and sets.
+        let c = -tan(phi) * tan(declination)
+        let progress: Double?
+        if c <= -1 {
+            progress = (hourAngle + .pi) / (2 * .pi)  // never sets: sweep across the whole day
+        } else if c >= 1 {
+            progress = nil  // never rises today
+        } else {
+            let rise = acos(c)
+            progress = abs(hourAngle) <= rise && altitude > -0.5 ? (hourAngle + rise) / (2 * rise) : nil
+        }
+        return Path(altitude: altitude, progress: progress, height: height)
+    }
+}

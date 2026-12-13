@@ -103,8 +103,10 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
 2. **Dock length is estimated.** `frame` vs `visibleFrame` gives edge and thickness only. Sandbox:
    assume a centred Dock of estimated length, with a soft taper that hides error. Direct: refine from
    `com.apple.dock` tile size and item counts. Accessibility API rejected (permission prompt, App Store risk).
-3. **Pile baseline is the Dock's top edge** within the Dock span (a drift banked behind the Dock),
-   tapering to the screen edge either side. Max height refers to the visible part (about 20–28 pt).
+3. **Pile baseline is the Dock's top edge** within the Dock span; beside it, snow lies on the screen's
+   bottom edge and banks up against the Dock's ends like a drift against a wall. Slumping compares
+   the real surface, so snow slides off the Dock's ends onto the bank. Max height on top of the Dock
+   is about 20–28 pt.
 4. **Sun corner uses a convention, not compass direction:** morning bottom-left, noon top-centre,
    evening bottom-right; height follows real solar elevation.
 5. **Desktop mode window sits behind desktop icons** (`desktopWindow + 1`), like weather in the
@@ -132,8 +134,9 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
 19. **Unshipped effects are hidden**, not shown as "coming later".
 20. **First-run welcome panel: yes** ("Where's your window?": location or city, flakes start behind it,
     open-at-login checkbox off by default). Lands with real weather in M5.
-21. **Calm, clear nights show a faint moon** near the top of the screen in the real moon phase
-    (computed locally, no network). Lands with night palettes in M10.
+21. **Calm, clear nights show a faint moon** in the real phase, crossing the upper screen from
+    moonrise (left) to moonset (right) on its real path, hidden while it's below the horizon
+    (computed locally, no network).
 22. **The menu bar icon mirrors what's on screen.** Forced weather shows its condition symbol alone (no
     temperature, since the real one wouldn't match); live weather shows symbol + real temperature (toggle).
 

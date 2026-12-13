@@ -130,3 +130,25 @@ struct WeatherSentenceTests {
         #expect(WeatherSentence.make(condition: .clear, temperature: "12°", place: "") == "It’s 12° and clear.")
     }
 }
+
+@Suite("Moon path")
+struct MoonPathTests {
+    // Full moon of 25 January 2024, seen from London.
+    func at(_ day: Int, _ hour: Int) -> Date {
+        var components = DateComponents(year: 2024, month: 1, day: day, hour: hour)
+        components.timeZone = TimeZone(identifier: "UTC")
+        return Calendar(identifier: .gregorian).date(from: components)!
+    }
+
+    @Test func aFullMoonRisesAtDuskAndIsHighAtMidnight() {
+        let dusk = MoonPosition.path(at: at(25, 17), latitude: 51.5, longitude: 0)
+        let midnight = MoonPosition.path(at: at(26, 0), latitude: 51.5, longitude: 0)
+        let morning = MoonPosition.path(at: at(26, 7), latitude: 51.5, longitude: 0)
+        let noon = MoonPosition.path(at: at(26, 12), latitude: 51.5, longitude: 0)
+        #expect((dusk.progress ?? 1) < 0.15)
+        #expect(abs((midnight.progress ?? 0) - 0.5) < 0.1)
+        #expect(midnight.height > 0.9)
+        #expect((morning.progress ?? 0) > 0.8)
+        #expect(noon.progress == nil)
+    }
+}

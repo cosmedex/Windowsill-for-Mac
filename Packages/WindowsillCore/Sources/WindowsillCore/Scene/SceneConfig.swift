@@ -46,13 +46,18 @@ public struct SceneConfig: Equatable, Sendable {
     public var droplets: Float
     /// Frost feathering in from the screen's corners on freezing days, 0…1.
     public var frost: Float
+    /// Where the moon is between moonrise (0, left) and moonset (1, right).
+    public var moonProgress: Float
+    /// Moon height relative to its highest tonight, 0…1.
+    public var moonHeight: Float
 
     public init(
         snow: Float = 0, rain: Float = 0, rainWeight: Float = 0.5, wind: Float = 0, gustiness: Float = 0.2,
         temperatureCelsius: Float = 10, daylight: Float = 1, sun: Float = 0, sunProgress: Float = 0.5,
         sunHeight: Float = 0.5, sunWarmth: Float = 0, fog: Float = 0, storm: Float = 0, moon: Float = 0,
         moonPhase: Float = 0.5, stars: Float = 0, clouds: Float = 0, cloudDarkness: Float = 0.3,
-        accumulates: Bool = false, meltRate: Float = 0, droplets: Float = 0, frost: Float = 0
+        accumulates: Bool = false, meltRate: Float = 0, droplets: Float = 0, frost: Float = 0,
+        moonProgress: Float = 0.7, moonHeight: Float = 0.8
     ) {
         self.snow = snow
         self.rain = rain
@@ -76,6 +81,8 @@ public struct SceneConfig: Equatable, Sendable {
         self.meltRate = meltRate
         self.droplets = droplets
         self.frost = frost
+        self.moonProgress = moonProgress
+        self.moonHeight = moonHeight
     }
 
     /// Nothing happening: what the scene fades toward when data goes stale.
@@ -96,7 +103,8 @@ public struct SceneConfig: Equatable, Sendable {
             stars: mix(a.stars, b.stars), clouds: mix(a.clouds, b.clouds),
             cloudDarkness: mix(a.cloudDarkness, b.cloudDarkness),
             accumulates: t < 0.5 ? a.accumulates : b.accumulates, meltRate: mix(a.meltRate, b.meltRate),
-            droplets: mix(a.droplets, b.droplets), frost: mix(a.frost, b.frost))
+            droplets: mix(a.droplets, b.droplets), frost: mix(a.frost, b.frost),
+            moonProgress: mix(a.moonProgress, b.moonProgress), moonHeight: mix(a.moonHeight, b.moonHeight))
     }
 }
 

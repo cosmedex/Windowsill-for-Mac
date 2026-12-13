@@ -52,13 +52,15 @@ public struct Heightfield: Codable, Equatable, Sendable {
             let x = self.x(ofColumn: i)
             let profile = Self.profile(x: x, width: w, dock: dock)
             baseline[i] = profile.baseline
-            capacity[i] = maxVisibleHeight * profile.capacity
+            capacity[i] = maxVisibleHeight * profile.capacity + profile.bank
             shelter[i] = profile.shelter * Self.catchment(x: x)
             heights[i] = min(heights[i], capacity[i])
         }
     }
 
-    typealias Profile = (baseline: Float, capacity: Float, shelter: Float)
+    /// baseline: where snow sits (points); capacity: 0…1 of the drift's height; shelter: 0…1;
+    /// bank: extra room, in points, where snow can bank up against the side of the Dock.
+    typealias Profile = (baseline: Float, capacity: Float, shelter: Float, bank: Float)
 
     /// How readily snow collects at `x`, 0.7…1.3. Real drifts aren't even: little eddies catch more
     /// in some places than others, so over minutes the pile grows hummocks instead of a flat band.
@@ -76,23 +78,25 @@ public struct Heightfield: Codable, Equatable, Sendable {
             let thickness = Float(dock.thickness)
             // Distance outside the Dock's span (0 inside it).
             let outside = max(start - x, x - end, 0)
-            // The drift slopes down from the Dock's top to the screen edge over ~1.5 Dock thicknesses.
-            let slope = max(thickness * 1.5, 1)
-            let baseline = thickness * (1 - smoothstep(0, slope, outside))
+            // On top of the Dock the snow sits on its top edge. Beside it, snow lies on the ground
+            // (the screen's bottom edge) and banks up against the Dock's ends, as a real drift does
+            // against a wall, tapering away over about two Dock thicknesses.
+            let baseline: Float = outside > 0 ? 0 : thickness
+            let bank: Float = outside > 0 ? thickness * 0.9 * (1 - smoothstep(0, thickness * 2.2, outside)) : 0
             let falloff = max(width * 0.22, 1)
             let capacity = 0.35 + 0.65 * (1 - smoothstep(0, falloff, outside))
-            let shelter = 0.3 + 0.7 * (1 - smoothstep(0, falloff, outside))
-            return (baseline, capacity, shelter)
+            let shelter = 0.3 + 0.7 * (1 - smoothstep(0, falloff, outside)) + 0.4 * bank / max(thickness, 1)
+            return (baseline, capacity, shelter, bank)
         case .left, .right:
             // Snow can't settle on a vertical edge, so it banks into the bottom corner on the Dock's side.
             let fromDockSide = dock.edge == .left ? x : width - x
             let reach = max(width * 0.35, 1)
             let t = 1 - smoothstep(0, reach, fromDockSide)
-            return (0, 0.3 + 0.7 * t, 0.3 + 0.7 * t)
+            return (0, 0.3 + 0.7 * t, 0.3 + 0.7 * t, 0)
         case .hidden:
             // No Dock to shelter behind: a low, even drift along the bottom, slightly fuller mid-screen.
             let centre = 1 - abs(x / max(width, 1) * 2 - 1)
-            return (0, 0.45 + 0.2 * centre, 0.45 + 0.2 * centre)
+            return (0, 0.45 + 0.2 * centre, 0.45 + 0.2 * centre, 0)
         }
     }
 
@@ -119,22 +123,24 @@ public struct Heightfield: Codable, Equatable, Sendable {
         }
     }
 
-    /// Lets steep spots slump toward the angle of repose. Leaves small bumps alone, which keeps
-    /// the silhouette gently uneven rather than flat.
+    /// Lets steep spots slump toward the angle of repose, comparing the snow's actual surface
+    /// (so snow on top of the Dock can slide off its ends onto the bank below). Leaves small bumps
+    /// alone, which keeps the silhouette gently uneven rather than flat.
     public mutating func relax(iterations: Int = 1) {
         let maxStep = Self.reposeSlope * columnWidth
         for _ in 0..<iterations {
             for i in 0..<(count - 1) {
-                let difference = heights[i] - heights[i + 1]
-                if abs(difference) > maxStep {
-                    let transfer = (abs(difference) - maxStep) * 0.25
-                    if difference > 0 {
-                        heights[i] -= transfer
-                        heights[i + 1] = min(heights[i + 1] + transfer, capacity[i + 1])
-                    } else {
-                        heights[i + 1] -= transfer
-                        heights[i] = min(heights[i] + transfer, capacity[i])
-                    }
+                let difference = (baseline[i] + heights[i]) - (baseline[i + 1] + heights[i + 1])
+                guard abs(difference) > maxStep else { continue }
+                let wanted = (abs(difference) - maxStep) * 0.25
+                if difference > 0 {
+                    let transfer = min(wanted, heights[i])
+                    heights[i] -= transfer
+                    heights[i + 1] = min(heights[i + 1] + transfer, capacity[i + 1])
+                } else {
+                    let transfer = min(wanted, heights[i + 1])
+                    heights[i + 1] -= transfer
+                    heights[i] = min(heights[i] + transfer, capacity[i])
                 }
             }
         }

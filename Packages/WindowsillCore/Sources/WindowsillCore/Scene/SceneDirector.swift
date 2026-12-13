@@ -42,7 +42,7 @@ public struct SceneDirector: Sendable {
             (a.fog, b.fog), (a.storm, b.storm), (a.moon, b.moon), (a.daylight, b.daylight),
             (a.sunProgress, b.sunProgress), (a.stars, b.stars), (a.clouds, b.clouds),
             (a.cloudDarkness, b.cloudDarkness), (a.moonPhase, b.moonPhase), (a.droplets, b.droplets),
-            (a.frost, b.frost),
+            (a.frost, b.frost), (a.moonProgress, b.moonProgress), (a.moonHeight, b.moonHeight),
         ]
         return a.accumulates == b.accumulates && abs(a.meltRate - b.meltRate) < 0.0005
             && abs(a.temperatureCelsius - b.temperatureCelsius) < 0.5 && values.allSatisfy { abs($0.0 - $0.1) < 0.01 }
@@ -232,11 +232,17 @@ public struct SceneDirector: Sendable {
 
         config.moonPhase = Float(MoonPhase.phase(at: date))
         let calm = config.snow == 0 && config.rain == 0 && config.fog < 0.2
+        // The moon follows its own day: up from the left at moonrise, over the top, down at moonset.
+        // While it's below the horizon these hold a pleasant default for the Clear Night preview.
+        let moonPath = MoonPosition.path(at: date, latitude: latitude, longitude: longitude)
+        config.moonProgress = Float(moonPath.progress ?? 0.7)
+        config.moonHeight = Float(moonPath.progress == nil ? 0.8 : moonPath.height)
         if clearSky && calm && config.daylight < 0.3 {
             let night = 1 - config.daylight / 0.3
-            // A faint moon; a thin crescent is fainter than a full moon.
+            // A faint moon, only while it's actually up; a thin crescent is fainter than a full moon.
             let lit = Float(MoonPhase.illumination(phase: Double(config.moonPhase)))
-            config.moon = cloudFactor * (0.35 + 0.65 * lit)
+            let risen: Float = moonPath.progress == nil ? 0 : Float(min(max(moonPath.altitude / 3, 0), 1))
+            config.moon = cloudFactor * (0.35 + 0.65 * lit) * risen
             // Stars and a deep-blue glow along the top say "night" even at new moon.
             config.stars = cloudFactor * night
         }
