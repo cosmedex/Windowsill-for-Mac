@@ -20,7 +20,7 @@
   --surface: #ffffff;
   --ink: #18203a;
   --ink-2: #4c5570;
-  --ink-3: #6f778d;
+  --ink-3: #5c6480;
   --line: rgba(24, 32, 58, 0.11);
   --link: #2d5a95;
   --warm: #b4572f;
@@ -268,7 +268,7 @@ code, pre { font-family: var(--mono); font-size: 0.875em; }
   margin-top: 16px;
   max-width: 44rem;
   font-size: 0.875rem;
-  color: rgba(238, 241, 248, 0.68);
+  color: rgba(238, 241, 248, 0.86);
 }
 .hero-meta a { color: #fff; }
 
@@ -423,7 +423,7 @@ code, pre { font-family: var(--mono); font-size: 0.875em; }
   border: 1px solid var(--line);
   color: var(--ink);
 }
-.faq p code { padding: 1px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); }
+.faq p code { padding: 2px 7px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); }
 
 /* ---------- Footer ---------- */
 
