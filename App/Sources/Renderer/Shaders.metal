@@ -85,6 +85,9 @@ static float fbm(float2 p) {
 
 // MARK: - Particles (snow, rain, splashes), drawn as instanced quads
 
+constant float kSnowSpread = 1.35;
+constant float kRainSpread = 2.4;
+
 struct ParticleOut {
     float4 position [[position]];
     float2 uv;
@@ -103,7 +106,10 @@ vertex ParticleOut particle_vertex(uint vid [[vertex_id]],
     float2 c = corners[vid];
     float2 along = normalize(p.direction);
     float2 across = float2(-along.y, along.x);
-    float2 offset = across * (c.x * p.size.x * 0.5) + along * (c.y * p.size.y * 0.5);
+    // The quad is a little larger than the particle: room for the soft darker halo (snow) or flanks
+    // (rain) that keep it readable over bright wallpapers. The fragment shader scales back.
+    float spread = p.kind < 0.5 ? kSnowSpread : (p.kind < 1.5 ? kRainSpread : 1.0);
+    float2 offset = across * (c.x * p.size.x * 0.5 * spread) + along * (c.y * p.size.y * 0.5);
 
     ParticleOut out;
     out.position = float4(toClip(p.position + offset, u.viewportSize), 0, 1);
@@ -125,11 +131,16 @@ fragment float4 particle_fragment(ParticleOut in [[stage_in]],
         float angle = atan2(in.uv.y, in.uv.x);
         float outline = 1.0 - 0.12 * (0.5 + 0.5 * sin(3.0 * angle + in.seed))
                             - 0.07 * (0.5 + 0.5 * sin(5.0 * angle + in.seed * 1.7));
-        float r = length(in.uv) / outline;
+        float r = length(in.uv) * kSnowSpread / outline;
         float core = 1.0 - smoothstep(1.0 - max(in.softness, 0.05), 1.0, r);
         float rim = smoothstep(0.55, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r));
         a = core * in.alpha;
         color = mix(u.snowTint.rgb, u.snowTint.rgb * 0.6, rim * 0.45) * (0.94 + 0.06 * (1.0 - r));
+        // Against a bright sky real snow reads slightly grey at its edge: a faint dark halo (alpha,
+        // no colour) keeps flakes visible on white mountains and pale wallpapers.
+        float halo = (1.0 - smoothstep(0.85, kSnowSpread, r)) * (1.0 - core);
+        float shade = halo * 0.24 * in.alpha * (1.0 - 0.7 * in.softness);
+        return float4(color * a, a + shade * (1.0 - a));
     } else if (in.kind > 1.5) {
         // A raindrop on the glass: a small lens. It can't refract the desktop (that would need screen
         // capture), so it suggests one: a dark meniscus at the edge, a faint body, a bright caustic
@@ -149,10 +160,15 @@ fragment float4 particle_fragment(ParticleOut in [[stage_in]],
         return float4(add * in.alpha, saturate(darken + max(caustic * 0.3, highlight * 0.8)) * in.alpha);
     } else {
         // Rain: a thin streak, brightest at the head, fading along its motion blur.
-        float across = 1.0 - smoothstep(0.15, 1.0, abs(in.uv.x));
+        float x = abs(in.uv.x) * kRainSpread;
+        float across = 1.0 - smoothstep(0.15, 1.0, x);
         float along = smoothstep(-1.0, 0.7, in.uv.y) * (1.0 - smoothstep(0.85, 1.0, in.uv.y));
         a = across * along * in.alpha;
         color = u.rainTint.rgb;
+        // Faint darker flanks: rain is grey against a bright sky, bright against a dark one.
+        float flank = smoothstep(0.3, 1.0, x) * (1.0 - smoothstep(1.0, kRainSpread, x));
+        float shade = flank * along * in.alpha * 0.32;
+        return float4(color * a, a + shade * (1.0 - a));
     }
     return float4(color * a, a);
 }
