@@ -51,8 +51,10 @@ struct GlassAndSkyTests {
     @Test func newFieldsCountAsAChange() {
         var director = SceneDirector()
         director.setTarget(SceneConfig(), at: Self.noon, duration: 1)
-        #expect(director.setTarget(SceneConfig(frost: 0.5), at: Self.noon, duration: 1))
-        #expect(director.setTarget(SceneConfig(droplets: 0.5, frost: 0.5), at: Self.noon, duration: 1))
+        let frostChanged = director.setTarget(SceneConfig(frost: 0.5), at: Self.noon, duration: 1)
+        let dropsChanged = director.setTarget(SceneConfig(droplets: 0.5, frost: 0.5), at: Self.noon, duration: 1)
+        #expect(frostChanged)
+        #expect(dropsChanged)
     }
 }
 
