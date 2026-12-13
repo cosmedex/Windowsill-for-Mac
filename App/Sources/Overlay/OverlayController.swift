@@ -48,6 +48,8 @@ final class OverlayController: NSObject {
     private func periodicRefresh() {
         refreshTicks += 1
         refreshGeometry()
+        // Re-check pause rules (occlusion included) so stale state after sleep heals on its own.
+        refreshPolicies()
         cpu.sample()
         updateDebugOverlays()
         if refreshTicks % 60 == 0 { savePiles() }  // every 5 minutes

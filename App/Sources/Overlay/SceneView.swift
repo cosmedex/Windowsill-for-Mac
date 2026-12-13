@@ -158,19 +158,24 @@ final class SceneView: NSView {
     }
 
     private func startLink(fps: Int) {
-        let link = self.link ?? displayLink(target: self, selector: #selector(tick(_:)))
         let rate = Float(fps)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(rate, 30) / 2, maximum: rate, preferred: rate)
-        if self.link == nil {
-            link.add(to: .main, forMode: .common)
-            self.link = link
-            lastTimestamp = 0
+        let range = CAFrameRateRange(minimum: min(rate, 30) / 2, maximum: rate, preferred: rate)
+        if let link {
+            link.preferredFrameRateRange = range
+            return
         }
-        link.isPaused = false
+        // A fresh link each time drawing resumes: a paused link can come back stale after the
+        // Mac sleeps or displays change, and then never fires.
+        let link = displayLink(target: self, selector: #selector(tick(_:)))
+        link.preferredFrameRateRange = range
+        link.add(to: .main, forMode: .common)
+        self.link = link
+        lastTimestamp = 0
     }
 
     private func stopLink() {
-        link?.isPaused = true
+        link?.invalidate()
+        link = nil
         lastTimestamp = 0
     }
 

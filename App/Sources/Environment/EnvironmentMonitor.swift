@@ -19,6 +19,8 @@ final class EnvironmentMonitor: NSObject {
     private(set) var global = EnvironmentState()
     private(set) var windowsByDisplay: [CGDirectDisplayID: DisplayWindows] = [:]
     var onChange: (() -> Void)?
+    /// Called when the Mac wakes from sleep (to refresh the weather).
+    var onWake: (() -> Void)?
 
     private var powerTimer: Timer?
     private var windowTimer: Timer?
@@ -29,6 +31,11 @@ final class EnvironmentMonitor: NSObject {
             self, selector: #selector(screensDidSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(
             self, selector: #selector(screensDidWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        workspace.addObserver(
+            self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
+        workspace.addObserver(
+            self, selector: #selector(systemDidWake), name: NSWorkspace.sessionDidBecomeActiveNotification,
+            object: nil)
         workspace.addObserver(
             self, selector: #selector(accessibilityChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
@@ -88,7 +95,14 @@ final class EnvironmentMonitor: NSObject {
     // MARK: - Notifications
 
     @objc private func screensDidSleep() { update { $0.displayAsleep = true } }
-    @objc private func screensDidWake() { update { $0.displayAsleep = false } }
+    @objc private func screensDidWake() { readSessionState() }
+
+    @objc private func systemDidWake() {
+        readSessionState()
+        readPowerState()
+        readWindows()
+        onWake?()
+    }
     @objc private func screenLocked() { update { $0.screenLocked = true } }
     @objc private func screenUnlocked() { update { $0.screenLocked = false } }
 
@@ -145,7 +159,20 @@ final class EnvironmentMonitor: NSObject {
 
     // MARK: - Window coverage
 
+    /// Asks macOS directly whether the screen is locked or the displays are asleep. Notifications
+    /// alone aren't enough: one missed across a sleep would leave the weather paused for good.
+    private func readSessionState() {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let locked = session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        let asleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        update {
+            $0.screenLocked = locked
+            $0.displayAsleep = asleep
+        }
+    }
+
     private func readWindows() {
+        readSessionState()
         let next = Self.windowsByDisplay()
         let changed =
             next.count != windowsByDisplay.count

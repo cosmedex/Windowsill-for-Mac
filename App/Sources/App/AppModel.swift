@@ -45,6 +45,14 @@ final class AppModel {
 
         settings.onChange = { [weak self] in self?.settingsChanged() }
         environment.onChange = { [weak self] in self?.overlay?.refreshPolicies() }
+        environment.onWake = { [weak self] in
+            guard let self else { return }
+            self.overlay?.rebuild()
+            self.refreshScene(pace: .immediate)
+            if Date().timeIntervalSince(self.liveSnapshot?.fetchedAt ?? .distantPast) > 10 * 60 {
+                self.weather.refreshNow()
+            }
+        }
         location.onStatusChange = { [weak self] status in self?.locationStatusChanged(status) }
 
         weather.locate = { [weak self] in await self?.currentLocation() }
