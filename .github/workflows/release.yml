@@ -80,7 +80,8 @@ jobs:
           xcodegen generate
           xcodebuild archive -project Windowsill.xcodeproj -scheme Windowsill -configuration Release \
             -destination 'generic/platform=macOS' -archivePath build/Windowsill.xcarchive \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$SIGNING_NAME" OTHER_CODE_SIGN_FLAGS="--timestamp"
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$SIGNING_NAME" OTHER_CODE_SIGN_FLAGS="--timestamp" \
+            ENABLE_HARDENED_RUNTIME=YES
           xcodebuild -exportArchive -archivePath build/Windowsill.xcarchive \
             -exportOptionsPlist packaging/ExportOptions-DeveloperID.plist -exportPath build/export
           codesign --verify --deep --strict --verbose=2 build/export/Windowsill.app

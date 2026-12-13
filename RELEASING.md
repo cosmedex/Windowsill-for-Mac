@@ -29,6 +29,10 @@ CODE_SIGN_IDENTITY = Apple Development
 ```
 
 Local and CI test builds keep working with ad-hoc signing (`CODE_SIGN_IDENTITY=-` on the command line).
+They build without hardened runtime: with ad-hoc signing its library validation refuses to load
+Sparkle (signed by another team) and the app quits at launch. Releases pass
+`ENABLE_HARDENED_RUNTIME=YES`, which notarization requires; with a Developer ID, Xcode re-signs
+Sparkle with your team, so it loads.
 
 ### 2. Notarization credentials
 
@@ -69,7 +73,7 @@ the keychain and a password manager. If it leaks, rotate it in a release signed 
    ```sh
    xcodegen generate
    xcodebuild archive -project Windowsill.xcodeproj -scheme Windowsill -configuration Release \
-     -destination 'generic/platform=macOS' -archivePath build/Windowsill.xcarchive
+     -destination 'generic/platform=macOS' -archivePath build/Windowsill.xcarchive ENABLE_HARDENED_RUNTIME=YES
    xcodebuild -exportArchive -archivePath build/Windowsill.xcarchive \
      -exportOptionsPlist packaging/ExportOptions-DeveloperID.plist -exportPath build/export
    ```

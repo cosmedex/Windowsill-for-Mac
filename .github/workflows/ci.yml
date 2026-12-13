@@ -122,6 +122,21 @@ jobs:
           [[ "$ARCHS_BUILT" == *arm64* && "$ARCHS_BUILT" == *x86_64* ]] || { echo "::error::Test build is not universal"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -d --entitlements - --xml "$APP" | plutil -p -
+          # GitHub's Macs don't enforce library validation, so a launch test can't catch this: with
+          # hardened runtime on, every embedded framework must share the app's Team ID or the app
+          # dies at launch on real Macs ("different Team IDs").
+          APP_SIGNATURE="$(codesign -dv "$APP" 2>&1)"
+          APP_TEAM="$(echo "$APP_SIGNATURE" | sed -n 's/^TeamIdentifier=//p')"
+          echo "App: $(echo "$APP_SIGNATURE" | grep -E '^(CodeDirectory|TeamIdentifier)')"
+          for FRAMEWORK in "$APP"/Contents/Frameworks/*.framework; do
+            [ -e "$FRAMEWORK" ] || continue
+            TEAM="$(codesign -dv "$FRAMEWORK" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+            echo "$(basename "$FRAMEWORK"): TeamIdentifier=$TEAM"
+            if echo "$APP_SIGNATURE" | grep -q 'flags=.*runtime' && [ "$TEAM" != "$APP_TEAM" ]; then
+              echo "::error::$(basename "$FRAMEWORK") is signed by a different team; the app would quit at launch"
+              exit 1
+            fi
+          done
           SHORT_SHA="$(git rev-parse --short HEAD)"
           scripts/make-dmg.sh "$APP" "build/Windowsill-test-${SHORT_SHA}.dmg"
           # Check the install window's layout made it in.

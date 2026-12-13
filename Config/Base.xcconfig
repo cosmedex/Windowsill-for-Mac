@@ -15,7 +15,10 @@ SWIFT_VERSION = 6.0
 SWIFT_STRICT_CONCURRENCY = complete
 MACOSX_DEPLOYMENT_TARGET = 14.0
 
-ENABLE_HARDENED_RUNTIME = YES
+// Off for local and test builds: with ad-hoc signing, hardened runtime's library validation refuses
+// to load embedded frameworks signed by another team (Sparkle), and the app quits at launch.
+// Signed releases turn it on (notarization requires it); see RELEASING.md and release.yml.
+ENABLE_HARDENED_RUNTIME = NO
 DEAD_CODE_STRIPPING = YES
 COMBINE_HIDPI_IMAGES = YES
 
