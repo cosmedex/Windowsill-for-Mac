@@ -28,3 +28,8 @@ label_pos = "bottom"
 text_size = 13
 icon_size = 112
 icon_locations = {appname: (190, 200), "Applications": (450, 200)}
+
+# The mounted disk shows Windowsill's icon on the desktop and in Finder's sidebar, not a generic drive.
+_volume_icon = defines.get("volume_icon")  # noqa: F821
+if _volume_icon and os.path.exists(_volume_icon):
+    icon = _volume_icon

@@ -183,6 +183,21 @@ public struct WeatherSimulation: Sendable {
         heightfield.fill(fraction: fraction)
     }
 
+    /// Releases up to `count` flakes inside a rectangle (points, y down), which then fall like any
+    /// other. The welcome panel's snow "spilling" onto the desktop when it closes.
+    public mutating func scatterSnow(minX: Float, maxX: Float, minY: Float, maxY: Float, count: Int) {
+        guard maxX > minX, maxY > minY else { return }
+        var released = 0
+        for i in snow.indices where !snow[i].active && released < count {
+            var p = snow[i]
+            spawnSnow(&p, width: geometry.width, margin: 0, aboveTop: false)
+            p.x = rng.nextFloat(in: minX...maxX)
+            p.y = rng.nextFloat(in: minY...maxY)
+            snow[i] = p
+            released += 1
+        }
+    }
+
     public mutating func clearPile() {
         heightfield.clear()
         caps.removeAll()

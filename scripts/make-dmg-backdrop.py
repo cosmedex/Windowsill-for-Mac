@@ -76,10 +76,14 @@ def render(scale):
     def drift(base, amplitude, phase, colour, shadow):
         layer = Image.new("RGBA", (w, h), colour[:3] + (0,))
         d = ImageDraw.Draw(layer)
+        # Real snow is lumpy: a rolling base shape with rounded clumps of different sizes on top.
+        lumps = random.Random(int(phase * 1000))
+        clumps = [(lumps.uniform(-20, W + 20), lumps.uniform(11, 30), lumps.uniform(0.6, 3.0)) for _ in range(60)]
         pts = []
-        for i in range(161):
-            x = W * i / 160
+        for i in range(641):
+            x = W * i / 640
             y = base - amplitude * (0.55 + 0.45 * math.sin(x / 95 + phase)) - 4 * math.sin(x / 31 + phase * 2)
+            y -= sum(hgt * math.exp(-(((x - cx) / wid) ** 2)) for cx, wid, hgt in clumps)
             pts.append((s(x), s(y)))
         d.polygon([(0, h)] + pts + [(w, h)], fill=colour)
         layer = layer.filter(ImageFilter.GaussianBlur(s(0.8)))

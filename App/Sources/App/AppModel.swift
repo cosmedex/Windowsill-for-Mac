@@ -30,6 +30,7 @@ final class AppModel {
     @ObservationIgnored private var lastForcedWeather: ForcedWeather?
     @ObservationIgnored private lazy var settingsWindow = SettingsWindowController(model: self)
     @ObservationIgnored private lazy var welcomeWindow = WelcomeWindowController(model: self)
+    @ObservationIgnored private lazy var menuBarPointer = MenuBarPointer()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -260,13 +261,22 @@ final class AppModel {
     }
 
     func finishWelcome() {
-        welcomeWindow.close()
-        welcomeDidClose()
+        // The panel's snow spills onto the desktop when it's snowing (or while it's still showing
+        // its placeholder snow).
+        let snowy = condition.map { [WeatherCondition.snow, .heavySnow, .freezingRain].contains($0) } ?? true
+        welcomeWindow.dismiss(spillingSnow: snowy && settings.isEffectEnabled(.snow))
     }
 
     func welcomeDidClose() {
-        if !settings.hasCompletedWelcome { settings.hasCompletedWelcome = true }
+        let firstTime = !settings.hasCompletedWelcome
+        if firstTime { settings.hasCompletedWelcome = true }
         if isShowingWelcome { isShowingWelcome = false }
+        if firstTime {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(0.6))
+                self?.menuBarPointer.show()
+            }
+        }
     }
 
     func clearSettledSnow() {

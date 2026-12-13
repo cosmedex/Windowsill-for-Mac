@@ -116,3 +116,14 @@ struct NaturalDriftTests {
         #expect(middle.max()! - middle.min()! > 0.5)
     }
 }
+
+@Suite("Weather sentence")
+struct WeatherSentenceTests {
+    @Test func readsNaturally() {
+        #expect(
+            WeatherSentence.make(condition: .snow, temperature: "\u{2212}2°", place: "Oslo")
+                == "It’s \u{2212}2° and snowing in Oslo.")
+        #expect(WeatherSentence.make(condition: .fog, temperature: nil, place: nil) == "It’s foggy.")
+        #expect(WeatherSentence.make(condition: .clear, temperature: "12°", place: "") == "It’s 12° and clear.")
+    }
+}

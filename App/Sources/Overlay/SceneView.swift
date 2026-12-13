@@ -146,6 +146,13 @@ final class SceneView: NSView {
         wake()
     }
 
+    /// Lets flakes fall from a rectangle in this view's coordinates (points, y down).
+    func scatterSnow(in rect: CGRect, count: Int) {
+        simulation.scatterSnow(
+            minX: Float(rect.minX), maxX: Float(rect.maxX), minY: Float(rect.minY), maxY: Float(rect.maxY), count: count)
+        wake()
+    }
+
     func clearPile() {
         simulation.clearPile()
         wake()

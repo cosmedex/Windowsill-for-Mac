@@ -204,6 +204,22 @@ final class OverlayController: NSObject {
         for scene in scenes.values { scene.window.sceneView.wake() }
     }
 
+    /// Snow "spills" out of a closing window onto every display it overlapped. `frame` is in
+    /// AppKit screen coordinates (origin bottom-left of the main display).
+    func spillSnow(from frame: CGRect) {
+        for scene in scenes.values {
+            let screenFrame = scene.window.frame
+            let overlap = frame.intersection(screenFrame)
+            guard !overlap.isNull, overlap.width > 1, overlap.height > 1 else { continue }
+            // To the view's top-left points.
+            let local = CGRect(
+                x: overlap.minX - screenFrame.minX, y: screenFrame.maxY - overlap.maxY, width: overlap.width,
+                height: overlap.height)
+            let count = Int(min(max(local.width * local.height / 900, 40), 260))
+            scene.window.sceneView.scatterSnow(in: local, count: count)
+        }
+    }
+
     func clearSettledSnow() {
         for scene in scenes.values { scene.window.sceneView.clearPile() }
         savedPiles = [:]

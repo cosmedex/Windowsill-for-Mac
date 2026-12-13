@@ -19,5 +19,6 @@ python3 -m venv "$WORK/venv"
 "$WORK/venv/bin/pip" install --quiet --require-hashes --no-deps --only-binary=:all: -r "$ROOT/packaging/dmg/requirements.txt"
 rm -f "$OUT"
 "$WORK/venv/bin/dmgbuild" -s "$ROOT/packaging/dmg/settings.py" \
-  -D app="$APP" -D background="$WORK/background.tiff" "Windowsill" "$OUT"
+  -D app="$APP" -D background="$WORK/background.tiff" \
+  -D volume_icon="$ROOT/packaging/dmg/VolumeIcon.icns" "Windowsill" "$OUT"
 echo "Built $OUT"

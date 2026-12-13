@@ -22,6 +22,48 @@ trap cleanup EXIT
 fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL "$@"; }
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
+
+# A few seconds of snowfall that settles into a little drift, while the app is being put in place.
+# Only in a real terminal, and never when Reduce Motion is on.
+snowfall() {
+  [ -t 1 ] || return 0
+  [ "$(defaults read com.apple.universalaccess reduceMotion 2>/dev/null || echo 0)" = "1" ] && return 0
+  local width=44 rows=4 frames=26 count=16 i f row line col
+  local -a fx fy ground
+  for ((i = 0; i < count; i++)); do fx[i]=$((RANDOM % width)); fy[i]=$((-(RANDOM % 8))); done
+  for ((i = 0; i < width; i++)); do ground[i]=0; done
+  for ((i = 0; i <= rows; i++)); do printf '\n'; done
+  for ((f = 0; f < frames; f++)); do
+    printf '\033[%dA' $((rows + 1))
+    for ((row = 0; row < rows; row++)); do
+      line=$(printf '%*s' "$width" '')
+      for ((i = 0; i < count; i++)); do
+        if [ "${fy[i]}" -eq "$row" ]; then
+          col=${fx[i]}
+          line="${line:0:col}*${line:col+1}"
+        fi
+      done
+      printf '\033[2K  \033[2;37m%s\033[0m\n' "$line"
+    done
+    line=''
+    for ((i = 0; i < width; i++)); do
+      case ${ground[i]} in 0) line+='_' ;; 1) line+='▁' ;; 2) line+='▂' ;; *) line+='▃' ;; esac
+    done
+    printf '\033[2K  \033[37m%s\033[0m\n' "$line"
+    for ((i = 0; i < count; i++)); do
+      fy[i]=$((fy[i] + 1))
+      if [ "${fy[i]}" -ge "$rows" ]; then
+        ground[fx[i]]=$((ground[fx[i]] + 1))
+        [ "${fx[i]}" -gt 0 ] && ground[fx[i] - 1]=$((ground[fx[i] - 1] + (RANDOM % 2)))
+        fx[i]=$(((fx[i] + RANDOM % 7 + width - 3) % width))
+        fy[i]=$((-(RANDOM % 3)))
+      elif ((RANDOM % 3 == 0)); then
+        fx[i]=$(((fx[i] + RANDOM % 3 - 1 + width) % width))
+      fi
+    done
+    sleep 0.09
+  done
+}
 fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || fail "Windowsill runs on macOS."
@@ -96,6 +138,7 @@ xattr -cr "$STAGE" 2>/dev/null || true
 rm -rf "$DEST"
 mv "$STAGE" "$DEST"
 
+snowfall
 say "Installed to $DEST. Starting Windowsill…"
 open "$DEST"
 sleep 3
