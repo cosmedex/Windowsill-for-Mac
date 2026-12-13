@@ -190,6 +190,9 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         float d = length(p - u.sunCenter) / u.sunRadius;
         // A luminous core inside a wide, soft halo.
         float glow = (exp(-d * d * 7.0) * 0.55 + exp(-d * d * 1.8) * 0.45) * u.sunIntensity;
+        // Fade the faint tail to exactly zero. Otherwise its alpha rounds to 0 while its colour
+        // doesn't, macOS drops those pixels, and a hard circular edge appears far from the sun.
+        glow = max(glow - 0.012, 0.0) / (1.0 - 0.012);
         // Light adds brightness rather than covering what's below: mostly additive (colour with
         // little alpha), so a warm glow over a dark wallpaper reads as sunlight, not brown haze.
         color += u.sunColor.rgb * glow;
