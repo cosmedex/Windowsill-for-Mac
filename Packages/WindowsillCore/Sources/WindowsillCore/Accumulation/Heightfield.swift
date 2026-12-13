@@ -144,13 +144,15 @@ public struct Heightfield: Codable, Equatable, Sendable {
     /// For demos and screenshots, where waiting 15 minutes for a drift isn't practical.
     public mutating func fill(fraction: Float, seed: UInt64 = 5) {
         var rng = SplitMix64(seed: seed)
-        var wobble: Float = 0
+        let phaseA = rng.nextFloat() * 6.283
+        let phaseB = rng.nextFloat() * 6.283
         for i in 0..<count {
-            wobble += (rng.nextFloat() - 0.5) * 0.25
-            wobble *= 0.9
-            heights[i] = min(capacity[i], capacity[i] * fraction * (0.9 + wobble))
+            // Soft, low-frequency undulation: a drift, not grass.
+            let x = Float(i) * columnWidth
+            let undulation = 0.08 * sin(x / 90 + phaseA) + 0.04 * sin(x / 37 + phaseB)
+            heights[i] = min(capacity[i], capacity[i] * fraction * (0.92 + undulation))
         }
-        relax(iterations: 40)
+        relax(iterations: 60)
     }
 
     public mutating func clear() {

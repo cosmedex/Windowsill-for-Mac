@@ -45,8 +45,20 @@ jobs:
 
       - name: Set the scene
         run: |
-          system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type" || true
-          defaults read com.apple.dock orientation 2>/dev/null || echo "dock: bottom (default)"
+          # Try for a larger display than the runner's default; carry on if it can't change.
+          brew install --quiet displayplacer > /dev/null 2>&1 || true
+          if command -v displayplacer > /dev/null; then
+            displayplacer list | tee build/displays.txt | head -40
+            ID="$(sed -n 's/^Persistent screen id: //p' build/displays.txt | head -1)"
+            MODE="$(grep -oE 'res:[0-9]+x[0-9]+ hz:[0-9]+ color_depth:[0-9]+( scaling:on)?' build/displays.txt \
+              | awk -F'[:x ]' '{print $2*$3, $0}' | sort -n | tail -1 | cut -d' ' -f2-)"
+            [ -n "$ID" ] && [ -n "$MODE" ] && displayplacer "id:$ID $MODE" || true
+            sleep 3
+          fi
+          system_profiler SPDisplaysDataType | grep -iE "resolution|ui looks like" || true
+          echo "reduce motion: $(defaults read com.apple.universalaccess reduceMotion 2>/dev/null || echo unset)"
+          pmset -g | grep -iE "lowpowermode|powermode" || true
+          pmset -g therm || true
           # Close anything covering the desktop, then show the wallpaper.
           osascript -e 'tell application "Finder" to close every window' 2>/dev/null || true
           swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper.png &
@@ -59,7 +71,8 @@ jobs:
           shoot() {
             local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
             "$APP" -onboarding.completed YES -privacy.hidesFromScreenCapture NO \
-              -scene.forcedWeather "$weather" -scene.intensity "$intensity" "$@" > "build/$name.log" 2>&1 &
+              -scene.forcedWeather "$weather" -scene.intensity "$intensity" -demo.ignoreReduceMotion YES "$@" \
+              > "build/$name.log" 2>&1 &
             local pid=$!
             sleep "$wait"
             screencapture -x -t png "build/$name.png"
@@ -69,6 +82,7 @@ jobs:
             sips -s format jpeg -s formatOptions 88 "build/$name.png" --out "docs/screenshots/$name.jpg" > /dev/null
             echo "captured $name"
           }
+          shoot debug heavySnow full 20 -debug.showsOverlay YES
           shoot snow heavySnow full 40 -demo.fullDrift YES
           shoot storm storm full 25
           shoot clear-night clear full 15

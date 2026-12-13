@@ -52,7 +52,7 @@ final class EnvironmentMonitor: NSObject {
             self, selector: #selector(powerStateChanged), name: ProcessInfo.thermalStateDidChangeNotification,
             object: nil)
 
-        global.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        global.reduceMotion = Self.reduceMotion
         readPowerState()
 
         // Power source has no cheap notification in the sandbox; a slow poll is plenty.
@@ -93,7 +93,7 @@ final class EnvironmentMonitor: NSObject {
     @objc private func screenUnlocked() { update { $0.screenLocked = false } }
 
     @objc private func accessibilityChanged() {
-        update { $0.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        update { $0.reduceMotion = Self.reduceMotion }
     }
 
     @objc private nonisolated func powerStateChanged() {
@@ -103,6 +103,13 @@ final class EnvironmentMonitor: NSObject {
 
     @objc private func windowsMayHaveChanged() {
         readWindows()
+    }
+
+    /// Reduce Motion, unless the screenshot-only launch option `-demo.ignoreReduceMotion YES` is set
+    /// (CI's Macs have Reduce Motion on, which would leave screenshots without falling weather).
+    static var reduceMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && !UserDefaults.standard.bool(forKey: "demo.ignoreReduceMotion")
     }
 
     private func update(_ change: (inout EnvironmentState) -> Void) {
