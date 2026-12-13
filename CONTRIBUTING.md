@@ -1,52 +1,33 @@
-# Contributing to Windowsill
+# Contributing
 
-Thanks for wanting to help. Windowsill is a small, craft-focused project: the goal is weather that
-feels calm and physical, and never gets in the way. Contributions that make it calmer, more
-beautiful, more courteous with battery, or more accessible are the most welcome.
+Windowsill is a small, craft-focused project. Changes that make it calmer, more beautiful, lighter
+on the battery, or more accessible are the most welcome. For anything bigger than a fix, open an
+issue first so we can agree on the approach.
 
-## Before you start
-
-- For anything bigger than a small fix, open an issue (or a discussion) first so we can agree on
-  the approach. It saves you rework.
-- Read [CLAUDE.md](CLAUDE.md). Despite the name, it's the project's architecture notes,
-  conventions and decisions log, and it applies to humans too.
-
-## Building
-
-You need macOS 14 or later, Xcode 16 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+## Set up
 
 ```sh
-brew install xcodegen
-scripts/bootstrap.sh          # generates Windowsill.xcodeproj and opens it
+scripts/bootstrap.sh                       # XcodeGen + generate + open the project
+cd Packages/WindowsillCore && swift test   # logic tests, no Xcode needed
 ```
 
-The Xcode project is generated from `project.yml` and isn't committed. If you add or remove files,
-run `xcodegen generate` again. Don't commit changes made through Xcode's project editor; put them in
-`project.yml` or the files in `Config/`.
+The Xcode project is generated from `project.yml` and isn't committed: change `project.yml` or
+`Config/`, then run `xcodegen generate`.
 
-Run the fast logic tests without Xcode:
-
-```sh
-cd Packages/WindowsillCore && swift test
-```
+To try someone's build without Xcode, download its DMG (or a CI run's **Windowsill-test-dmg**) and
+run `bash scripts/install.sh path/to/file.zip`.
 
 ## Guidelines
 
-- **Swift 6 with strict concurrency.** No new warnings.
-- **Logic goes in `WindowsillCore`** when it doesn't need AppKit or Metal, with tests.
-- **No new dependencies** without discussion. Apple frameworks first.
-- **No network calls** other than Open-Meteo, and no analytics or data collection of any kind.
-- **Performance is a feature.** Check the debug overlay before and after any rendering change and
-  include the numbers in your pull request.
-- **Motion:** easing, inertia, natural variation. Nothing pops in, nothing loops visibly, nothing
-  flashes beyond the limits in CLAUDE.md. Respect Reduce Motion.
-- **Formatting:** `swift format --in-place --recursive App Packages` (config in `.swift-format`).
-- **Copy:** sentence case in Settings, title case in menus, curly apostrophes.
+- Read [CLAUDE.md](CLAUDE.md): architecture, conventions and the decisions log.
+- Swift 6, strict concurrency, no new warnings. Logic that doesn't need AppKit or Metal goes in
+  `WindowsillCore`, with tests.
+- No new dependencies or network calls without discussion. No analytics, ever.
+- Motion: eased, physical, never looping visibly, nothing pops in. Respect Reduce Motion.
+- Rendering changes: include debug overlay numbers (Settings › Advanced) before and after.
+- Format with `swift format --in-place --recursive App Packages`. CI checks it.
 
 ## Pull requests
 
-Keep them focused on one change. Fill in the template, and for anything visual include a short
-screen recording. CI must pass.
-
-By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE)
-and that you'll follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+One change per PR, the template filled in, and a short screen recording for anything visual.
+CI must pass. Contributions are MIT licensed and follow the [Code of Conduct](CODE_OF_CONDUCT.md).

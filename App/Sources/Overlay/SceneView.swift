@@ -124,6 +124,11 @@ final class SceneView: NSView {
         simulation.restorePile(heights: heights)
     }
 
+    func fillPile(fraction: Float) {
+        simulation.fillPile(fraction: fraction)
+        wake()
+    }
+
     func clearPile() {
         simulation.clearPile()
         wake()

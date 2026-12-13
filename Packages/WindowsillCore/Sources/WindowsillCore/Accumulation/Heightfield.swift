@@ -140,6 +140,19 @@ public struct Heightfield: Codable, Equatable, Sendable {
         }
     }
 
+    /// Fills the pile to `fraction` of its capacity with a gently uneven crest, then lets it settle.
+    /// For demos and screenshots, where waiting 15 minutes for a drift isn't practical.
+    public mutating func fill(fraction: Float, seed: UInt64 = 5) {
+        var rng = SplitMix64(seed: seed)
+        var wobble: Float = 0
+        for i in 0..<count {
+            wobble += (rng.nextFloat() - 0.5) * 0.25
+            wobble *= 0.9
+            heights[i] = min(capacity[i], capacity[i] * fraction * (0.9 + wobble))
+        }
+        relax(iterations: 40)
+    }
+
     public mutating func clear() {
         for i in 0..<count { heights[i] = 0 }
     }

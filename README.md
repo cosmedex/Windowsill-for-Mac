@@ -1,125 +1,99 @@
-# Windowsill
+<p align="center"><img src="docs/icon.png" width="128" alt="Windowsill icon"></p>
 
-The weather outside, quietly on your Mac's desktop.
+<h1 align="center">Windowsill</h1>
+
+<p align="center">The weather outside, quietly on your Mac's desktop.</p>
 
 When it snows outside, it snows on your screen and a soft drift piles up behind the Dock. When it
-rains, rain falls. On a bright day, warm light glows from the side of the screen where the sun is.
-Windowsill is atmosphere, not a weather app: calm, well made, and never in the way.
+rains, rain falls. On a clear night, faint stars come out. Windowsill is atmosphere, not a weather
+app: calm, and never in the way.
 
-![Windowsill on a snowy desktop](docs/hero.gif)
-<!-- Hero GIF placeholder: record with Settings › Advanced › "Hide weather from screenshots" turned off. -->
+<!-- Hero GIF: record with Settings › Advanced › "Hide weather from screenshots" off. -->
 
 ## Features
 
-- **Real local weather** from [Open-Meteo](https://open-meteo.com), updated every 15 minutes.
-- **Snow** in several depth layers that sways, drifts with the wind, and **piles up behind the Dock**,
-  then melts away over minutes when it warms up. The drift is kept when you quit.
-- **Rain** that looks like rain: fine drizzle, steady rain or a downpour, angled by the wind, with
-  the odd splash.
-- **Sunlight, fog, storms and night.** A warm glow that follows the sun across the day, drifting fog,
-  rare and gentle lightning with a strict photosensitivity limit, cooler colours after dark, and a
-  faint moon in its real phase on clear nights.
-- **Choose the weather yourself** from the menu bar: snow on a summer afternoon, if you like.
-- **Desktop mode** (default): the weather lives on your wallpaper, behind every window.
-  **Overlay mode**: it falls over your windows, never takes a click, and settles on their tops.
-- **Courteous**: stops drawing when your desktop is covered, a full-screen app is in front, or the
-  screen is locked or asleep; slows down on battery; pauses in Low Power Mode or when the Mac is hot;
-  shows a still scene with Reduce Motion on; hidden from screen sharing by default.
-- Multiple displays, any Dock position, auto-hide, the notch, Stage Manager.
+- **Real local weather** from [Open-Meteo](https://open-meteo.com), every 15 minutes.
+- **Snow** that drifts with the wind and piles up behind the Dock, then melts when it warms up.
+- **Rain** from fine drizzle to a downpour, with a faint band of cloud along the top.
+- **Sun, fog, storms and night:** a glow that follows the sun from sunrise to sunset, drifting fog,
+  rare gentle lightning, and stars and the moon on clear nights.
+- **Choose the weather yourself** from the menu bar, or leave it on Live.
+- **Two layers:** on the desktop behind your windows (default), or over them, settling on window tops.
+- **Courteous:** stops when your desktop is covered, an app is full screen, or the Mac is locked or
+  asleep; slows down on battery; respects Low Power Mode and Reduce Motion; hidden from screen sharing.
 
 ## Install
 
-**Download:** grab the latest `Windowsill-x.y.z.dmg` from
-[Releases](https://github.com/cosmedex/Windowsill-for-Mac/releases), open it and drag Windowsill to
-Applications.
+Requires macOS 14 Sonoma or later.
 
-**Homebrew:** `brew install --cask cosmedex/tap/windowsill`
+**One line in Terminal (recommended).** Downloads the latest release, verifies its checksum,
+installs it to Applications and starts it:
 
-Requires macOS 14 Sonoma or later. Windowsill lives in the menu bar; it has no Dock icon. If you
-can't see its icon (a crowded menu bar hides icons behind the notch), open Windowsill again from
-Applications and its Settings window appears.
+```sh
+curl -fsSL https://raw.githubusercontent.com/cosmedex/Windowsill-for-Mac/main/scripts/install.sh | bash
+```
 
-### Try a test build
+Run it again any time to update.
 
-Until the first signed release, every CI run on `main` produces an unsigned test DMG:
+**Or download the DMG** from [Releases](https://github.com/cosmedex/Windowsill-for-Mac/releases) and
+drag Windowsill to Applications. Until Windowsill is notarized by Apple, macOS blocks the first
+open: open it once, then go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
-1. Open the repo's **Actions** tab, click the latest green **CI** run, and download
-   **Windowsill-test-dmg** under Artifacts. It arrives as a .zip; double-click it to get the .dmg.
-2. Open the DMG and drag Windowsill to Applications.
-3. The build isn't notarized, so macOS blocks the first open. Run this once in Terminal, then open
-   it normally: `xattr -dr com.apple.quarantine /Applications/Windowsill.app`
+<details>
+<summary>Why the warning, and is it safe?</summary>
+
+Apple only lets apps open without a warning if the developer pays for a Developer ID and Apple
+notarizes each release. Windowsill is free and open source, and its releases are built in public by
+[GitHub Actions](.github/workflows/release.yml) from the code in this repository. Files downloaded
+with `curl` aren't marked as quarantined, which is why the one-line installer doesn't trigger the
+warning; it checks the download against the release's `SHA256SUMS` before installing.
+</details>
+
+Windowsill lives in the menu bar; it has no Dock icon. If you can't see its icon (a crowded menu bar
+hides icons behind the notch), open Windowsill again from Applications to get Settings.
 
 ## Privacy
 
-Windowsill collects nothing. No analytics, no accounts, no tracking, no crash reporting.
+Windowsill collects nothing: no analytics, no accounts, no tracking.
 
-- The **only** network requests go to Open-Meteo: the forecast for your location every 15 minutes,
-  and city search when you type a city name. The Direct build also checks GitHub for updates
-  (Sparkle) if you allow it.
-- If you choose **automatic location**, macOS asks for permission first. Your coordinates are
-  **rounded to 2 decimal places (about 1 km)** the moment they arrive, and only the rounded values
-  are ever sent. Your precise location never leaves your Mac.
-- Like any website, Open-Meteo sees your IP address, which reveals your approximate area on its
-  own. Rounding means Windowsill adds no precision to that.
-- **Manual city**: only the city name you type is sent, to search.
-- Weather and the settled snow are cached in the app's own sandbox folder. Nothing else is stored.
-- Requests use an ephemeral session: no cookies, no disk cache.
+- It only talks to Open-Meteo: your location's forecast every 15 minutes, and city search.
+- Automatic location is optional and asks first. Coordinates are **rounded to about 1 km** before
+  they leave your Mac. With a city, only the name you type is sent.
+- Open-Meteo sees your IP address, as any website would.
 
 ## FAQ
 
-**Will this drain my battery?**
-It shouldn't. Windowsill draws nothing when nobody can see it (desktop covered, full-screen app,
-locked, asleep), sleeps entirely when there's no weather to show, caps itself at 30 fps on battery,
-and pauses in Low Power Mode. The target is under 3% CPU and "Low" Energy Impact in Activity Monitor
-at Medium intensity. Settings › Advanced › Show debug overlay shows the live numbers.
+**Will it drain my battery?** No. It draws nothing when no one can see it, sleeps when there's no
+weather to show, caps itself at 30 fps on battery, and pauses in Low Power Mode. Settings › Advanced
+› Show debug overlay shows the live numbers.
 
-**I don't see anything.**
-In Desktop mode the weather is behind your windows, like the wallpaper: look at an uncovered part of
-the desktop. Clear and overcast skies show little by design. Try the menu: Weather › Snow.
+**I don't see anything.** In Desktop mode the weather is behind your windows, like the wallpaper.
+Look at an uncovered part of the desktop, or try **Weather › Heavy Snow** in the menu.
 
-**Why doesn't the pile line up exactly with my Dock?**
-macOS doesn't tell apps how long the Dock is, so Windowsill estimates it (closely in the Direct build,
-which can read the Dock's settings). The drift's soft taper hides the difference.
+**Can people on a video call see it?** No, it's hidden from screenshots and screen sharing by
+default (Settings › Advanced).
 
-**Can people on my video call see it snowing?**
-Not by default: the weather is hidden from screenshots and screen sharing. Turn that off in
-Settings › Advanced to record or share it.
-
-**Does it work with the Dock on the left or right, or auto-hidden?**
-Yes. Snow can't settle on a vertical edge, so with a side Dock it banks into the bottom corner on
-the Dock's side. With auto-hide, a low drift forms along the bottom of the screen.
-
-**Is it safe with photosensitivity?**
-Lightning is rare (at most once every 20 seconds, usually much less), brightens the screen by under
-8%, ramps over at least 150 ms, and never happens with Reduce Motion on. You can also turn it off.
+**Is the lightning safe for photosensitivity?** It's rare (at most once every 20 seconds), brightens
+the screen by under 8%, ramps up gently, and never happens with Reduce Motion on.
 
 ## Build from source
 
-Requires macOS 14+, Xcode 16+ and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs Xcode 16 or later. Apps you build yourself open without any warning.
 
 ```sh
 git clone https://github.com/cosmedex/Windowsill-for-Mac && cd Windowsill-for-Mac
-scripts/bootstrap.sh      # installs XcodeGen with Homebrew, generates and opens the project
+scripts/bootstrap.sh      # installs XcodeGen, generates and opens the project
 ```
 
-Choose the **Windowsill** scheme and press Run. If Xcode asks to install the Metal Toolchain,
-accept (Xcode 26 downloads it separately). Logic tests run without Xcode:
-`cd Packages/WindowsillCore && swift test`.
+Pick the **Windowsill** scheme and press ⌘R. Accept if Xcode offers to install the Metal Toolchain.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CLAUDE.md](CLAUDE.md) for the architecture and
-conventions, and [RELEASING.md](RELEASING.md) for signing, notarization and releases.
+More: [CONTRIBUTING.md](CONTRIBUTING.md) · [RELEASING.md](RELEASING.md) · [CLAUDE.md](CLAUDE.md)
+(architecture and decisions)
 
-## Support the project
+## Support
 
-Windowsill is free and always will be. If it makes your day a little calmer, you can support it
-through GitHub Sponsors or Ko-fi (links coming soon). There will never be nag screens.
+Windowsill is free. If you enjoy it, you can support it through GitHub Sponsors or Ko-fi (links
+coming soon). No nag screens, ever.
 
-## Credits
-
-Weather data by [Open-Meteo.com](https://open-meteo.com), licensed
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Updates by
-[Sparkle](https://sparkle-project.org).
-
-## License
-
-[MIT](LICENSE)
+Weather data by [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0). Updates by
+[Sparkle](https://sparkle-project.org). [MIT License](LICENSE).

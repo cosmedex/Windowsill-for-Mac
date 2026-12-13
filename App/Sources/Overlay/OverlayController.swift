@@ -96,6 +96,10 @@ final class OverlayController: NSObject {
         {
             view.restorePile(saved.heights)
         }
+        // Screenshots and demos: `-demo.fullDrift YES` starts with a settled drift.
+        if UserDefaults.standard.bool(forKey: "demo.fullDrift") {
+            view.fillPile(fraction: 0.85)
+        }
         let window = OverlayWindow(screen: screen, sceneView: view)
         window.apply(layerMode: settings.layerMode)
         NotificationCenter.default.addObserver(

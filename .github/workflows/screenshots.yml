@@ -1,0 +1,96 @@
+name: Screenshots
+
+# Captures README screenshots of the real app on a macOS runner: builds Windowsill, shows the
+# screenshot wallpaper, runs each forced weather, captures the screen, and commits the images to
+# docs/screenshots. Runs by hand, or when the screenshot setup changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - packaging/screenshots/**
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+env:
+  XCODEGEN_VERSION: "2.49.1"
+  XCODEGEN_SHA256: "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+  XCODE_APP: /Applications/Xcode_26.6.app
+
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -downloadComponent MetalToolchain || true
+          curl -fsSL -o xcodegen.zip \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+          xcodebuild build -project Windowsill.xcodeproj -scheme Windowsill -configuration Release \
+            -destination 'platform=macOS' -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- \
+            > build.log 2>&1 || { grep -E "error:" build.log; exit 1; }
+
+      - name: Set the scene
+        run: |
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Display Type" || true
+          defaults read com.apple.dock orientation 2>/dev/null || echo "dock: bottom (default)"
+          # Close anything covering the desktop, then show the wallpaper.
+          osascript -e 'tell application "Finder" to close every window' 2>/dev/null || true
+          swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper.png &
+          sleep 8
+
+      - name: Capture each weather
+        run: |
+          APP=build/DerivedData/Build/Products/Release/Windowsill.app/Contents/MacOS/Windowsill
+          mkdir -p docs/screenshots
+          shoot() {
+            local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
+            "$APP" -onboarding.completed YES -privacy.hidesFromScreenCapture NO \
+              -scene.forcedWeather "$weather" -scene.intensity "$intensity" "$@" > "build/$name.log" 2>&1 &
+            local pid=$!
+            sleep "$wait"
+            screencapture -x -t png "build/$name.png"
+            kill "$pid" || true
+            sleep 2
+            # Keep the README light: high-quality JPEG at the display's resolution.
+            sips -s format jpeg -s formatOptions 88 "build/$name.png" --out "docs/screenshots/$name.jpg" > /dev/null
+            echo "captured $name"
+          }
+          shoot snow heavySnow full 40 -demo.fullDrift YES
+          shoot storm storm full 25
+          shoot clear-night clear full 15
+          shoot sun sun full 15
+          shoot fog fog full 20
+          shoot rain rain medium 20
+          ls -la docs/screenshots
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: docs/screenshots
+
+      - name: Commit the screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "Update README screenshots"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

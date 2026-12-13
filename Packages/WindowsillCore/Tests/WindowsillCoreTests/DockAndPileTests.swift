@@ -206,3 +206,18 @@ struct WindowCapLayoutTests {
         #expect(WindowCapLayout.caps(windows: [underMenuBar, narrow], screenWidth: 1512, screenHeight: 982).isEmpty)
     }
 }
+
+@Suite("Demo drift")
+struct DemoDriftTests {
+    @Test func fillMakesASoftDriftWithinCapacity() {
+        let dock = DockGeometry.placement(
+            screenFrame: Rect(x: 0, y: 0, width: 1512, height: 982),
+            visibleFrame: Rect(x: 0, y: 70, width: 1512, height: 887))
+        var field = Heightfield(width: 1512)
+        field.configure(dock: dock, screenWidth: 1512, maxVisibleHeight: 22)
+        field.fill(fraction: 0.85)
+        #expect(field.maxHeight <= 22)
+        #expect(field.maxHeight > 15)
+        #expect(field.heights[field.count / 2] > field.heights[1])
+    }
+}

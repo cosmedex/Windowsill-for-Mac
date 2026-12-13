@@ -81,7 +81,11 @@ final class AppSettings {
         lastAutomaticCoordinate = decoded(.lastAutomaticCoordinate)
         // Values stored before "system" existed ("celsius", "fahrenheit") still decode.
         temperatureUnitPreference = value(.temperatureUnit, default: .system)
-        showsTemperatureInMenuBar = defaults.object(forKey: Key.showsTemperature.rawValue) as? Bool ?? true
+        // bool(forKey:) also reads launch arguments like `-menuBar.showsTemperature NO`.
+        func flag(_ key: Key, default fallback: Bool) -> Bool {
+            defaults.object(forKey: key.rawValue) == nil ? fallback : defaults.bool(forKey: key.rawValue)
+        }
+        showsTemperatureInMenuBar = flag(.showsTemperature, default: true)
         intensity = value(.intensity, default: .subtle)
         layerMode = value(.layerMode, default: .desktop)
         disabledEffects = Set(
@@ -90,7 +94,7 @@ final class AppSettings {
         lowPowerBehavior = value(.lowPowerBehavior, default: .pause)
         disabledDisplayIDs = Set(defaults.stringArray(forKey: Key.disabledDisplayIDs.rawValue) ?? [])
         showsDebugOverlay = defaults.bool(forKey: Key.showsDebugOverlay.rawValue)
-        hidesFromScreenCapture = defaults.object(forKey: Key.hidesFromScreenCapture.rawValue) as? Bool ?? true
+        hidesFromScreenCapture = flag(.hidesFromScreenCapture, default: true)
         pausedUntil = defaults.object(forKey: Key.pausedUntil.rawValue) as? Date
         forcedWeather = defaults.string(forKey: Key.forcedWeather.rawValue).flatMap { ForcedWeather(rawValue: $0) }
         hasCompletedWelcome = defaults.bool(forKey: Key.hasCompletedWelcome.rawValue)

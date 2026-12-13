@@ -167,6 +167,10 @@ public struct WeatherSimulation: Sendable {
         heightfield.restore(heights: heights)
     }
 
+    public mutating func fillPile(fraction: Float) {
+        heightfield.fill(fraction: fraction)
+    }
+
     public mutating func clearPile() {
         heightfield.clear()
         caps.removeAll()
