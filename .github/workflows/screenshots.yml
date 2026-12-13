@@ -91,7 +91,10 @@ jobs:
             swift packaging/screenshots/show-wallpaper.swift "build/walls/$1.jpg" &
             sleep 10
           }
-          shoot() {
+          PALETTE="split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+          # One launch per weather: a still (JPEG, for the site) and a few seconds of real screen
+          # video turned into a looping GIF (for the README). GIF=no skips the video.
+          scene() {
             local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
             "$APP" -onboarding.completed "${ONBOARDED:-YES}" -privacy.hidesFromScreenCapture NO \
               -scene.forcedWeather "$weather" -scene.intensity "$intensity" -demo.ignoreReduceMotion YES "$@" \
@@ -99,51 +102,43 @@ jobs:
             local pid=$!
             sleep "$wait"
             screencapture -x -t png "build/$name.png"
-            kill "$pid" || true
-            sleep 2
-            # Keep the README light: high-quality JPEG at the display's resolution.
             sips -s format jpeg -s formatOptions 88 "build/$name.png" --out "docs/screenshots/$name.jpg" > /dev/null
-            echo "captured $name"
-          }
-          # A few seconds of real screen video, turned into looping GIFs: the whole desktop, and a
-          # close-up of snow falling onto the drift behind the Dock.
-          film() {
-            local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
-            "$APP" -onboarding.completed YES -privacy.hidesFromScreenCapture NO \
-              -scene.forcedWeather "$weather" -scene.intensity "$intensity" -demo.ignoreReduceMotion YES "$@" \
-              > "build/$name.log" 2>&1 &
-            local pid=$!
-            sleep "$wait"
-            screencapture -x -v -V 7 "build/$name.mov" || true
+            if [ "${GIF:-yes}" = yes ]; then
+              screencapture -x -v -V 6 "build/$name.mov" || true
+            fi
             kill "$pid" || true
             sleep 2
-            [ -s "build/$name.mov" ] || { echo "::warning::no video for $name"; return 0; }
-            local palette="split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
-            ffmpeg -loglevel error -y -ss 1 -t 5 -i "build/$name.mov" \
-              -vf "fps=14,scale=960:-1:flags=lanczos,$palette" -loop 0 "docs/screenshots/$name.gif"
-            ffmpeg -loglevel error -y -ss 1 -t 5 -i "build/$name.mov" \
-              -vf "fps=14,crop=iw*0.5:ih*0.3:iw*0.25:ih*0.7,scale=960:-1:flags=lanczos,$palette" \
-              -loop 0 "docs/screenshots/$name-drift.gif"
-            ls -la docs/screenshots/$name*.gif
+            if [ -s "build/$name.mov" ]; then
+              ffmpeg -loglevel error -y -ss 1 -t 4 -i "build/$name.mov" \
+                -vf "fps=12,scale=${WIDTH:-720}:-1:flags=lanczos,$PALETTE" -loop 0 "docs/screenshots/$name.gif"
+            fi
+            echo "captured $name"
           }
           command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > /dev/null
           wall snow
-          shoot debug heavySnow full 20 -debug.showsOverlay YES
-          shoot snow heavySnow full 40 -demo.fullDrift YES
-          film snow heavySnow full 25 -demo.fullDrift YES
+          GIF=no scene debug heavySnow full 20 -debug.showsOverlay YES
+          # The hero: the whole desktop, larger.
+          WIDTH=960 scene snow heavySnow full 40 -demo.fullDrift YES
+          # And a close-up of snow falling onto the drift behind the Dock.
+          if [ -s build/snow.mov ]; then
+            ffmpeg -loglevel error -y -ss 1 -t 4 -i build/snow.mov \
+              -vf "fps=12,crop=iw*0.5:ih*0.3:iw*0.25:ih*0.7,scale=720:-1:flags=lanczos,$PALETTE" \
+              -loop 0 docs/screenshots/snow-drift.gif
+          fi
           # The welcome panel, as a first launch shows it (snow falling behind the frosted pane).
-          ONBOARDED=NO shoot welcome snow medium 12
+          ONBOARDED=NO GIF=no scene welcome snow medium 12
           wall storm
-          shoot storm storm full 25
+          scene storm storm full 25
           wall night
-          shoot clear-night clear full 15
+          scene clear-night clear full 15
           wall sun
-          shoot sun sun full 15
+          scene sun sun full 15
           wall fog
-          shoot fog fog full 20
+          scene fog fog full 20
           wall rain
           # Long enough for drops to gather on the glass.
-          shoot rain rain full 35
+          scene rain rain full 35
+          du -h docs/screenshots/*.gif
           ls -la docs/screenshots
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

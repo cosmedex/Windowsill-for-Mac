@@ -21,25 +21,26 @@ of your way.
 
 | | |
 |---|---|
-| ![Snow falling onto the drift behind the Dock](docs/screenshots/snow-drift.gif) | ![Rain over a dark forest, drops beaded on the glass](docs/screenshots/rain.jpg) |
+| ![Snow falling onto the drift behind the Dock](docs/screenshots/snow-drift.gif) | ![Rain over a dark forest, drops beaded on the glass](docs/screenshots/rain.gif) |
 | **Snow** | **Rain** |
-| ![A storm over open fields](docs/screenshots/storm.jpg) | ![Warm sunlight over fields](docs/screenshots/sun.jpg) |
+| ![A storm over open fields](docs/screenshots/storm.gif) | ![Warm sunlight over fields](docs/screenshots/sun.gif) |
 | **Storm** | **Sun** |
-| ![Fog drifting through a forest](docs/screenshots/fog.jpg) | ![Stars and the moon over a lake at night](docs/screenshots/clear-night.jpg) |
+| ![Fog drifting through a forest](docs/screenshots/fog.gif) | ![Stars and the moon over a lake at night](docs/screenshots/clear-night.gif) |
 | **Fog** | **Clear night** |
 
 <p align="center"><img src="docs/screenshots/welcome.jpg" width="640" alt="The frosted welcome panel"><br><b>First launch</b></p>
 
-<sub>Real captures of the app over real photographs. Wallpapers from Unsplash, see Credits.</sub>
+<sub>Real recordings of the app over real photographs. Wallpapers from Unsplash, see Credits.</sub>
 
 ## What it does
 
 - **Live weather** from [Open-Meteo](https://open-meteo.com) for your location, every 15 minutes.
 - **Snow** of every size that drifts with the real wind and piles up, lumpy, behind the Dock.
 - **Rain** from drizzle to downpour, with drops that bead and run down the glass.
-- **Sun** that follows your real sunrise and sunset, **fog**, **storms** with gentle lightning,
-  **frost** in the corners below freezing, **stars**, and a **moon** that rises and sets on its
-  real path, in its real phase.
+- **Sun** that rises on the left at your real sunrise, crosses the top at noon and sets on the
+  right, warm and golden near the horizon, with soft sunbeams when it's low.
+- **Moon** in tonight's real phase, rising and setting on its real path, with faint stars on clear nights.
+- **Fog**, **storms** with gentle lightning, and **frost** in the corners below freezing.
 - **Your choice:** pick any weather from the menu, or leave it on Live.
 - **Subtle, Medium or Full**, behind your windows or over them.
 
