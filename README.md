@@ -8,7 +8,17 @@ When it snows outside, it snows on your screen and a soft drift piles up behind 
 rains, rain falls. On a clear night, faint stars come out. Windowsill is atmosphere, not a weather
 app: calm, and never in the way.
 
-<!-- Hero GIF: record with Settings › Advanced › "Hide weather from screenshots" off. -->
+![Snow falling on a Mac desktop and settling in a drift behind the Dock](docs/screenshots/snow.jpg)
+
+| | |
+|---|---|
+| ![Storm: rain under dark cloud](docs/screenshots/storm.jpg) | ![Fog drifting over the desktop](docs/screenshots/fog.jpg) |
+| **Storm** | **Fog** |
+| ![A clear night with stars and the moon](docs/screenshots/clear-night.jpg) | ![Warm sunlight from the sun's position](docs/screenshots/sun.jpg) |
+| **Clear night** | **Sun** |
+
+<sub>Real captures of the app, made by the [Screenshots workflow](.github/workflows/screenshots.yml)
+on a GitHub Mac at Full intensity.</sub>
 
 ## Features
 

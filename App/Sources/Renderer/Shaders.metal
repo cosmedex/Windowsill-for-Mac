@@ -190,8 +190,10 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         float d = length(p - u.sunCenter) / u.sunRadius;
         // A luminous core inside a wide, soft halo.
         float glow = (exp(-d * d * 7.0) * 0.55 + exp(-d * d * 1.8) * 0.45) * u.sunIntensity;
+        // Light adds brightness rather than covering what's below: mostly additive (colour with
+        // little alpha), so a warm glow over a dark wallpaper reads as sunlight, not brown haze.
         color += u.sunColor.rgb * glow;
-        alpha += glow;
+        alpha += glow * 0.12;
     }
 
     // Night sky: a deep-blue glow along the top and faint, slowly twinkling stars.

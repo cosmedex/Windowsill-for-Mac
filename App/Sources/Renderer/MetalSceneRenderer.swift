@@ -162,7 +162,7 @@ final class MetalSceneRenderer: SceneRenderer {
             let low = SIMD3<Float>(1.0, 0.6, 0.34)
             let color = midday + (low - midday) * config.sunWarmth
             effects.sunColor = SIMD4(color, 1)
-            effects.sunIntensity = min(config.sun * 0.2 * frame.lightIntensity, 0.42)
+            effects.sunIntensity = min(config.sun * 0.16 * frame.lightIntensity, 0.32)
         }
 
         if config.moon > 0.001 {

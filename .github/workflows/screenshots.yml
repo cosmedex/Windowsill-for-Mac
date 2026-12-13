@@ -2,13 +2,14 @@ name: Screenshots
 
 # Captures README screenshots of the real app on a macOS runner: builds Windowsill, shows the
 # screenshot wallpaper, runs each forced weather, captures the screen, and commits the images to
-# docs/screenshots. Runs by hand, or when the screenshot setup changes.
+# docs/screenshots. Runs by hand, or when the renderer or the screenshot setup changes.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - packaging/screenshots/**
+      - App/Sources/Renderer/**
       - .github/workflows/screenshots.yml
 
 permissions:
