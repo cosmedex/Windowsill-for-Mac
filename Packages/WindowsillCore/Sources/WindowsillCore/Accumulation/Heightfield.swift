@@ -76,8 +76,11 @@ public struct Heightfield: Codable, Equatable, Sendable {
             let start = Float(dock.rect.minX)
             let end = Float(dock.rect.maxX)
             let thickness = Float(dock.thickness)
-            // Distance outside the Dock's span (0 inside it).
-            let outside = max(start - x, x - end, 0)
+            // The Dock's length is estimated, so the bank starts a little inside the estimate and
+            // tucks under the Dock's end: no gap between snow and Dock, and the Dock hides the seam.
+            let tuck = min(thickness * 0.25, 18)
+            let inside = min(x - start, end - x)
+            let outside = inside >= tuck ? 0 : max(start - x, x - end, 0) + 0.001
             // On top of the Dock the snow sits on its top edge. Beside it, snow lies on the ground
             // (the screen's bottom edge) and banks up against the Dock's ends, as a real drift does
             // against a wall, tapering away over about two Dock thicknesses.
