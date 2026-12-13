@@ -10,7 +10,7 @@
 </p>
 <p align="center">macOS 14+ · Apple silicon &amp; Intel · Free and open source</p>
 
-![Snow falling over a mountain wallpaper and settling in a drift behind the Dock](docs/screenshots/snow.jpg)
+![Snow falling over a mountain wallpaper and settling in a drift behind the Dock](docs/screenshots/snow.gif)
 
 Windowsill lives in your menu bar and shows the real weather outside on your desktop. Snow falls and
 drifts up behind the Dock. Rain streaks past and beads on the glass. The sun crosses from sunrise to
@@ -21,7 +21,7 @@ of your way.
 
 | | |
 |---|---|
-| ![Snow falling over mountains and drifting up behind the Dock](docs/screenshots/snow.jpg) | ![Rain over a dark forest, drops beaded on the glass](docs/screenshots/rain.jpg) |
+| ![Snow falling onto the drift behind the Dock](docs/screenshots/snow-drift.gif) | ![Rain over a dark forest, drops beaded on the glass](docs/screenshots/rain.jpg) |
 | **Snow** | **Rain** |
 | ![A storm over open fields](docs/screenshots/storm.jpg) | ![Warm sunlight over fields](docs/screenshots/sun.jpg) |
 | **Storm** | **Sun** |

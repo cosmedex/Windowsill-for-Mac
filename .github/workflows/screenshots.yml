@@ -105,9 +105,32 @@ jobs:
             sips -s format jpeg -s formatOptions 88 "build/$name.png" --out "docs/screenshots/$name.jpg" > /dev/null
             echo "captured $name"
           }
+          # A few seconds of real screen video, turned into looping GIFs: the whole desktop, and a
+          # close-up of snow falling onto the drift behind the Dock.
+          film() {
+            local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
+            "$APP" -onboarding.completed YES -privacy.hidesFromScreenCapture NO \
+              -scene.forcedWeather "$weather" -scene.intensity "$intensity" -demo.ignoreReduceMotion YES "$@" \
+              > "build/$name.log" 2>&1 &
+            local pid=$!
+            sleep "$wait"
+            screencapture -x -v -V 7 "build/$name.mov" || true
+            kill "$pid" || true
+            sleep 2
+            [ -s "build/$name.mov" ] || { echo "::warning::no video for $name"; return 0; }
+            local palette="split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
+            ffmpeg -loglevel error -y -ss 1 -t 5 -i "build/$name.mov" \
+              -vf "fps=14,scale=960:-1:flags=lanczos,$palette" -loop 0 "docs/screenshots/$name.gif"
+            ffmpeg -loglevel error -y -ss 1 -t 5 -i "build/$name.mov" \
+              -vf "fps=14,crop=iw*0.5:ih*0.3:iw*0.25:ih*0.7,scale=960:-1:flags=lanczos,$palette" \
+              -loop 0 "docs/screenshots/$name-drift.gif"
+            ls -la docs/screenshots/$name*.gif
+          }
+          command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > /dev/null
           wall snow
           shoot debug heavySnow full 20 -debug.showsOverlay YES
           shoot snow heavySnow full 40 -demo.fullDrift YES
+          film snow heavySnow full 25 -demo.fullDrift YES
           # The welcome panel, as a first launch shows it (snow falling behind the frosted pane).
           ONBOARDED=NO shoot welcome snow medium 12
           wall storm
@@ -143,11 +166,11 @@ jobs:
 
       - name: Commit the screenshots
         run: |
-          # Only JPEGs, only in docs/screenshots: nothing else from the build job can land in the repo.
-          find docs/screenshots -type f ! -name '*.jpg' -delete
+          # Only JPEGs and GIFs, only in docs/screenshots: nothing else from the build job can land here.
+          find docs/screenshots -type f ! -name '*.jpg' ! -name '*.gif' -delete
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshots/*.jpg
+          git add docs/screenshots/*.jpg docs/screenshots/*.gif
           if git diff --cached --quiet; then
             echo "No changes."
           else
