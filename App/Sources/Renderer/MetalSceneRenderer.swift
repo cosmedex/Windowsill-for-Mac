@@ -143,6 +143,11 @@ final class MetalSceneRenderer: SceneRenderer {
         effects.fog = config.fog
         effects.daylight = config.daylight
         effects.flash = frame.flash
+        effects.light = frame.lightIntensity
+        effects.clouds = config.clouds
+        effects.cloudDarkness = config.cloudDarkness
+        effects.wind = config.wind
+        effects.stars = config.stars
 
         if config.sun > 0.001 {
             // Morning bottom-left, noon top-centre, evening bottom-right; higher when the sun is higher.
@@ -156,7 +161,7 @@ final class MetalSceneRenderer: SceneRenderer {
             let low = SIMD3<Float>(1.0, 0.68, 0.42)
             let color = midday + (low - midday) * config.sunWarmth
             effects.sunColor = SIMD4(color, 1)
-            effects.sunIntensity = config.sun * 0.14
+            effects.sunIntensity = min(config.sun * 0.14 * frame.lightIntensity, 0.3)
         }
 
         if config.moon > 0.001 {

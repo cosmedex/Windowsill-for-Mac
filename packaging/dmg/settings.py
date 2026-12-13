@@ -1,5 +1,5 @@
 # dmgbuild settings for Windowsill's install window.
-# https://dmgbuild.readthedocs.io — layout must match make-background.swift.
+# https://dmgbuild.readthedocs.io — layout must match make-background.swift and make-dmg-backdrop.py.
 import os.path
 
 application = defines.get("app", "Windowsill.app")  # noqa: F821 (dmgbuild provides `defines`)
@@ -19,7 +19,7 @@ show_sidebar = False
 sidebar_width = 0
 
 # Window position and size (points), top-left origin.
-window_rect = ((240, 160), (600, 380))
+window_rect = ((240, 160), (640, 400))
 default_view = "icon-view"
 show_icon_preview = False
 arrange_by = None
@@ -27,4 +27,4 @@ grid_spacing = 100
 label_pos = "bottom"
 text_size = 13
 icon_size = 112
-icon_locations = {appname: (160, 200), "Applications": (440, 200)}
+icon_locations = {appname: (190, 200), "Applications": (450, 200)}

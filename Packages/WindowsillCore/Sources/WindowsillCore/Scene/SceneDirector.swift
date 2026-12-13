@@ -36,6 +36,7 @@ public struct SceneDirector: Sendable {
         let values: [(Float, Float)] = [
             (a.snow, b.snow), (a.rain, b.rain), (a.wind, b.wind), (a.sun, b.sun), (a.fog, b.fog),
             (a.storm, b.storm), (a.moon, b.moon), (a.daylight, b.daylight), (a.sunProgress, b.sunProgress),
+            (a.stars, b.stars), (a.clouds, b.clouds),
         ]
         return a.accumulates == b.accumulates && values.allSatisfy { abs($0.0 - $0.1) < 0.01 }
     }
@@ -104,8 +105,9 @@ public struct SceneDirector: Sendable {
         applySky(
             to: &config, date: date, latitude: snapshot.coordinate.latitude,
             longitude: snapshot.coordinate.longitude, isDay: snapshot.isDay, cloudCover: snapshot.cloudCover,
-            clearSky: snapshot.condition == .clear || snapshot.condition == .partlyCloudy)
-
+            clearSky: snapshot.condition == .clear || snapshot.condition == .partlyCloudy, sunrise: snapshot.sunrise,
+            sunset: snapshot.sunset)
+        applyClouds(to: &config)
         applyAccumulation(to: &config)
         config = apply(effects: effects, to: config)
 
@@ -115,6 +117,7 @@ public struct SceneDirector: Sendable {
             config.rain *= freshness
             config.storm *= freshness
             config.fog *= freshness
+            config.clouds *= freshness
             config.wind *= freshness
             config.accumulates = config.accumulates && freshness > 0.5
         }
@@ -173,7 +176,9 @@ public struct SceneDirector: Sendable {
             config.daylight = 0
             config.sun = 0
             config.moon = 1
+            config.stars = 1
         }
+        applyClouds(to: &config)
         applyAccumulation(to: &config)
         return apply(effects: effects, to: config)
     }
@@ -182,32 +187,58 @@ public struct SceneDirector: Sendable {
 
     static func applySky(
         to config: inout SceneConfig, date: Date, latitude: Double, longitude: Double, isDay: Bool, cloudCover: Double,
-        clearSky: Bool, forceSunVisible: Bool = false
+        clearSky: Bool, forceSunVisible: Bool = false, sunrise: Date? = nil, sunset: Date? = nil
     ) {
         let sun = SolarPosition.position(at: date, latitude: latitude, longitude: longitude)
         // Daylight eases across civil twilight (−6° … +6°).
         let daylight = Float(min(max((sun.elevation + 6) / 12, 0), 1))
         config.daylight = isDay ? max(daylight, 0.35) : min(daylight, 0.25)
 
-        // The glow travels from bottom-left (morning) over the top (noon) to bottom-right (evening).
-        config.sunProgress = Float(min(max((sun.solarHour - 6) / 12, 0), 1))
-        let elevation = forceSunVisible ? max(sun.elevation, 35) : sun.elevation
-        config.sunHeight = Float(min(max(elevation / 60, 0), 1))
-        let lowSun = Float(1 - min(max((elevation - 2) / 18, 0), 1))
-        config.sunWarmth = lowSun
+        // The glow follows the real sun from sunrise (left) over the top at solar noon to sunset
+        // (right). Its height is relative to today's noon elevation, so it always peaks at the top.
+        var span = SolarPosition.daylightSpan(containing: date, latitude: latitude, longitude: longitude)
+        if let sunrise, let sunset, sunset > sunrise, abs(sunrise.timeIntervalSince(date)) < 86_400 {
+            span = SolarPosition.DaylightSpan(
+                sunrise: sunrise, sunset: sunset, noonElevation: span?.noonElevation ?? 45)
+        }
+        var progress = span?.progress(at: date)
+        var height = span.map { max(sun.elevation, 0) / max($0.noonElevation, 1) } ?? 0
+        if forceSunVisible && progress == nil {
+            // "Sun" chosen at night: preview a late-morning sun.
+            progress = 0.4
+            height = 0.85
+        }
+        config.sunProgress = Float(min(max(progress ?? 0.5, 0), 1))
+        config.sunHeight = Float(min(max(height, 0), 1))
+        // Warm near sunrise and sunset: the last and first fifth of the day.
+        let edge = min(Double(config.sunProgress), 1 - Double(config.sunProgress))
+        config.sunWarmth = Float(1 - min(max(edge / 0.2, 0), 1))
 
         let cloudFactor = Float(1 - min(max(cloudCover, 0), 100) / 100 * 0.8)
-        if clearSky && (elevation > 0 || forceSunVisible) {
-            // Strongest at midday on clear days.
-            config.sun = cloudFactor * Float(0.35 + 0.65 * Double(config.sunHeight))
+        if clearSky && progress != nil {
+            // Strongest at midday on clear days, a soft ember at the horizons.
+            config.sun = cloudFactor * (0.3 + 0.7 * config.sunHeight)
         }
 
         config.moonPhase = Float(MoonPhase.phase(at: date))
-        if clearSky && config.daylight < 0.3 && config.snow == 0 && config.rain == 0 && config.fog < 0.2 {
-            // A faint moon on calm, clear nights; a thin crescent is fainter than a full moon.
+        let calm = config.snow == 0 && config.rain == 0 && config.fog < 0.2
+        if clearSky && calm && config.daylight < 0.3 {
+            let night = 1 - config.daylight / 0.3
+            // A faint moon; a thin crescent is fainter than a full moon.
             let lit = Float(MoonPhase.illumination(phase: Double(config.moonPhase)))
             config.moon = cloudFactor * (0.35 + 0.65 * lit)
+            // Stars and a deep-blue glow along the top say "night" even at new moon.
+            config.stars = cloudFactor * night
         }
+    }
+
+    /// A faint band of cloud along the top while it rains or snows: pale for snow, dark for storms.
+    static func applyClouds(to config: inout SceneConfig) {
+        let precipitation = max(config.snow, config.rain)
+        guard precipitation > 0.01 else { return }
+        config.clouds = min(1, 0.45 + 0.5 * precipitation + 0.2 * config.storm)
+        let rainShare = config.rain / max(config.rain + config.snow, 0.001)
+        config.cloudDarkness = min(1, 0.2 + 0.45 * rainShare * (0.4 + 0.6 * config.rainWeight) + 0.4 * config.storm)
     }
 
     static func applyAccumulation(to config: inout SceneConfig) {
@@ -231,6 +262,7 @@ public struct SceneDirector: Sendable {
         if !effects.accumulation { config.accumulates = false }
         if !effects.sun { config.sun = 0 }
         if !effects.fog { config.fog = 0 }
+        if !effects.snow && !effects.rain { config.clouds = 0 }
         if !effects.lightning { config.storm = 0 }
         return config
     }

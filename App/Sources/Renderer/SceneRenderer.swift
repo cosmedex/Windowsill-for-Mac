@@ -13,6 +13,8 @@ struct FrameParameters {
     var time: Float
     /// Overall particle opacity for the intensity tier.
     var particleOpacity: Float
+    /// How strong light effects are for the intensity tier (sun, fog, clouds, night sky).
+    var lightIntensity: Float
 }
 
 /// Draws a display's weather. The Metal implementation is the only one; the protocol keeps the
@@ -50,9 +52,15 @@ struct EffectUniforms {
     var moonRadius: Float = 18
     var moonCenter: SIMD2<Float> = .zero
     var daylight: Float = 1
-    var padding: Float = 0
+    var light: Float = 1
+    var clouds: Float = 0
+    var cloudDarkness: Float = 0
+    var wind: Float = 0
+    var stars: Float = 0
 
-    var isEmpty: Bool { fog < 0.001 && sunIntensity < 0.001 && moonVisible < 0.001 && flash <= 0 }
+    var isEmpty: Bool {
+        fog < 0.001 && sunIntensity < 0.001 && moonVisible < 0.001 && flash <= 0 && clouds < 0.001 && stars < 0.001
+    }
 }
 
 /// Device-wide Metal objects, shared by every display's renderer.

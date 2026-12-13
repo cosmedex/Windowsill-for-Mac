@@ -10,8 +10,8 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # Background at 1x and 2x, combined into one Retina-aware TIFF.
-swift "$ROOT/packaging/dmg/make-background.swift" "$WORK/background.png" 1
-swift "$ROOT/packaging/dmg/make-background.swift" "$WORK/background@2x.png" 2
+swift "$ROOT/packaging/dmg/make-background.swift" "$ROOT/packaging/dmg/backdrop.png" "$WORK/background.png" 1
+swift "$ROOT/packaging/dmg/make-background.swift" "$ROOT/packaging/dmg/backdrop@2x.png" "$WORK/background@2x.png" 2
 tiffutil -cathidpicheck "$WORK/background.png" "$WORK/background@2x.png" -out "$WORK/background.tiff"
 
 # dmgbuild writes the Finder layout (.DS_Store) directly, without scripting Finder, so it works on CI.

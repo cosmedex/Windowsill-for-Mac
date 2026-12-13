@@ -58,6 +58,51 @@ public enum SolarPosition {
         return Position(elevation: elevation, azimuth: azimuth, solarHour: trueSolarMinutes / 60)
     }
 
+    /// The sun's day around `date`: sunrise, sunset and how high it gets at solar noon.
+    public struct DaylightSpan: Equatable, Sendable {
+        public var sunrise: Date
+        public var sunset: Date
+        public var noonElevation: Double
+
+        /// 0 at sunrise, 0.5 at solar noon, 1 at sunset; nil outside daylight.
+        public func progress(at date: Date) -> Double? {
+            guard date >= sunrise, date <= sunset, sunset > sunrise else { return nil }
+            return date.timeIntervalSince(sunrise) / sunset.timeIntervalSince(sunrise)
+        }
+    }
+
+    /// The horizon the sunrise and sunset times use (refraction and the sun's radius).
+    static let horizon = -0.833
+
+    /// Sunrise and sunset for the solar day containing `date`, found by stepping out from solar
+    /// noon and bisecting the horizon crossings. Nil in polar night; polar day spans 24 hours.
+    public static func daylightSpan(containing date: Date, latitude: Double, longitude: Double) -> DaylightSpan? {
+        let here = position(at: date, latitude: latitude, longitude: longitude)
+        let noon = date.addingTimeInterval((12 - here.solarHour) * 3600)
+        let noonElevation = position(at: noon, latitude: latitude, longitude: longitude).elevation
+        guard noonElevation > horizon else { return nil }
+
+        func elevation(_ d: Date) -> Double { position(at: d, latitude: latitude, longitude: longitude).elevation }
+        func crossing(direction: Double) -> Date {
+            var inside = noon
+            for step in 1...80 {  // 10-minute steps, up to ~13 hours
+                let candidate = noon.addingTimeInterval(direction * Double(step) * 600)
+                if elevation(candidate) <= horizon {
+                    var low = inside
+                    var high = candidate
+                    for _ in 0..<12 {
+                        let middle = Date(timeIntervalSince1970: (low.timeIntervalSince1970 + high.timeIntervalSince1970) / 2)
+                        if elevation(middle) > horizon { low = middle } else { high = middle }
+                    }
+                    return low
+                }
+                inside = candidate
+            }
+            return noon.addingTimeInterval(direction * 12 * 3600)
+        }
+        return DaylightSpan(sunrise: crossing(direction: -1), sunset: crossing(direction: 1), noonElevation: noonElevation)
+    }
+
     static func radians(_ degrees: Double) -> Double { degrees * .pi / 180 }
     static func degrees(_ radians: Double) -> Double { radians * 180 / .pi }
 }

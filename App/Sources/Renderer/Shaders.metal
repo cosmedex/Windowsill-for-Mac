@@ -42,7 +42,11 @@ struct EffectUniforms {
     float moonRadius;
     float2 moonCenter;
     float daylight;
-    float padding;
+    float light;        // intensity tier: 0.75 subtle, 1 medium, 1.6 full
+    float clouds;
+    float cloudDarkness;
+    float wind;
+    float stars;
 };
 
 static float2 toClip(float2 points, float2 viewport) {
@@ -189,11 +193,51 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         alpha += glow;
     }
 
+    // Night sky: a deep-blue glow along the top and faint, slowly twinkling stars.
+    if (u.stars > 0.001 && p.y < u.viewportSize.y * 0.65) {
+        float fromTop = p.y / u.viewportSize.y;
+        float glow = (1.0 - smoothstep(0.0, 0.45, fromTop)) * 0.12 * u.stars * min(u.light, 1.3);
+        color = color * (1.0 - glow) + float3(0.08, 0.12, 0.28) * glow;
+        alpha = alpha * (1.0 - glow) + glow;
+
+        float2 cellSize = float2(38.0, 38.0);
+        float2 cell = floor(p / cellSize);
+        float h = hash21(cell);
+        if (h > 0.9) {
+            float2 starCentre = (cell + float2(hash21(cell + 3.1), hash21(cell + 7.7)) * 0.8 + 0.1) * cellSize;
+            float radius = 0.7 + 1.1 * hash21(cell + 11.3);
+            float twinkle = 0.65 + 0.35 * sin(u.time * (0.35 + h * 0.6) + h * 40.0);
+            float fade = 1.0 - smoothstep(0.1, 0.6, fromTop);
+            float star = (1.0 - smoothstep(radius * 0.35, radius, length(p - starCentre))) * twinkle * fade;
+            float a = star * 0.55 * u.stars;
+            color = color * (1.0 - a) + float3(0.92, 0.94, 1.0) * a;
+            alpha = alpha * (1.0 - a) + a;
+        }
+    }
+
+    // A faint band of cloud along the top while it rains or snows, drifting with the wind.
+    if (u.clouds > 0.001 && p.y < u.viewportSize.y * 0.4) {
+        float fromTop = p.y / u.viewportSize.y;
+        float band = 1.0 - smoothstep(0.0, 0.34, fromTop);
+        float t = u.time;
+        float2 q = float2(p.x / 560.0 + t * (0.004 + 0.01 * u.wind), p.y / 240.0);
+        float n = fbm(q) * 0.65 + fbm(q * 2.1 + float2(t * 0.003, 0.0)) * 0.35;
+        float c = smoothstep(0.38, 0.78, n * 0.75 + band * 0.45) * band * u.clouds * 0.34 * u.light;
+        c = min(c, 0.6);
+        float3 pale = float3(0.88, 0.90, 0.94);
+        float3 dark = float3(0.30, 0.33, 0.40);
+        float3 cloudColor = mix(pale, dark, u.cloudDarkness) * mix(0.55, 1.0, u.daylight);
+        color = color * (1.0 - c) + cloudColor * c;
+        alpha = alpha * (1.0 - c) + c;
+    }
+
     if (u.fog > 0.001) {
         float2 q = p / 420.0;
         float t = u.time;
         float n = fbm(q + float2(t * 0.010, t * 0.004)) * 0.6 + fbm(q * 1.9 - float2(t * 0.006, -t * 0.003)) * 0.4;
-        float f = smoothstep(0.32, 0.85, n) * u.fog * 0.42;
+        // Stronger tiers both thicken the fog and spread it over more of the screen.
+        float low = 0.32 - 0.12 * saturate(u.light - 1.0);
+        float f = min(smoothstep(low, 0.85, n) * u.fog * 0.42 * u.light, 0.72);
         float3 fogColor = mix(float3(0.56, 0.59, 0.65), float3(0.88, 0.90, 0.93), u.daylight);
         color = color * (1.0 - f) + fogColor * f;
         alpha = alpha * (1.0 - f) + f;

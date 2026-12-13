@@ -30,6 +30,12 @@ public struct SceneConfig: Equatable, Sendable {
     public var storm: Float
     /// Moon visibility on calm clear nights, 0…1.
     public var moon: Float
+    /// Faint stars and a deep-blue glow along the top on clear nights, 0…1.
+    public var stars: Float
+    /// A faint band of cloud along the top of the screen while it rains or snows, 0…1.
+    public var clouds: Float
+    /// 0 = pale snow clouds, 1 = dark storm clouds.
+    public var cloudDarkness: Float
     /// 0 = new … 0.5 = full … 1.
     public var moonPhase: Float
     /// Whether the settled snow may grow (snow falling and allowed).
@@ -41,7 +47,8 @@ public struct SceneConfig: Equatable, Sendable {
         snow: Float = 0, rain: Float = 0, rainWeight: Float = 0.5, wind: Float = 0, gustiness: Float = 0.2,
         temperatureCelsius: Float = 10, daylight: Float = 1, sun: Float = 0, sunProgress: Float = 0.5,
         sunHeight: Float = 0.5, sunWarmth: Float = 0, fog: Float = 0, storm: Float = 0, moon: Float = 0,
-        moonPhase: Float = 0.5, accumulates: Bool = false, meltRate: Float = 0
+        moonPhase: Float = 0.5, stars: Float = 0, clouds: Float = 0, cloudDarkness: Float = 0.3,
+        accumulates: Bool = false, meltRate: Float = 0
     ) {
         self.snow = snow
         self.rain = rain
@@ -58,6 +65,9 @@ public struct SceneConfig: Equatable, Sendable {
         self.storm = storm
         self.moon = moon
         self.moonPhase = moonPhase
+        self.stars = stars
+        self.clouds = clouds
+        self.cloudDarkness = cloudDarkness
         self.accumulates = accumulates
         self.meltRate = meltRate
     }
@@ -77,6 +87,8 @@ public struct SceneConfig: Equatable, Sendable {
             sun: mix(a.sun, b.sun), sunProgress: mix(a.sunProgress, b.sunProgress),
             sunHeight: mix(a.sunHeight, b.sunHeight), sunWarmth: mix(a.sunWarmth, b.sunWarmth), fog: mix(a.fog, b.fog),
             storm: mix(a.storm, b.storm), moon: mix(a.moon, b.moon), moonPhase: b.moonPhase,
+            stars: mix(a.stars, b.stars), clouds: mix(a.clouds, b.clouds),
+            cloudDarkness: mix(a.cloudDarkness, b.cloudDarkness),
             accumulates: t < 0.5 ? a.accumulates : b.accumulates, meltRate: mix(a.meltRate, b.meltRate))
     }
 }

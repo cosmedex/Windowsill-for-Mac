@@ -153,6 +153,21 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
     full drift melts in roughly 6–30 minutes depending on temperature.
 31. **Desktop coverage:** below 3 % of the desktop uncovered (sampled from window bounds every 2 s),
     Desktop mode stops drawing.
+32. **User changes blend in over 4 s, weather changes over 45 s.** Picking a weather, going back to
+    Live, or toggling an effect responds quickly; only the weather itself drifts slowly. Going back
+    to Live also refetches if the data is over 10 minutes old.
+33. **The sun follows the real day:** sunrise (left) → solar noon (top) → sunset (right), using
+    Open-Meteo's sunrise/sunset or the local solar calculation; height is relative to today's noon
+    elevation so it always peaks at the top. Warm tint in the first and last fifth of the day.
+34. **Clear nights show faint twinkling stars and a deep-blue glow along the top**, plus the moon.
+35. **Rain and snow bring a faint band of cloud along the top**, pale for snow, darker for rain,
+    darkest for storms, drifting with the wind.
+36. **Intensity scales light as well as particles:** sun, fog, clouds and the night sky are ×0.75 at
+    Subtle, ×1 at Medium, ×1.6 at Full (capped so nothing turns opaque).
+37. **App icon and DMG art are generated from code** (`scripts/make-icon.py`,
+    `scripts/make-dmg-backdrop.py`, `packaging/dmg/make-background.swift`) so they're reproducible
+    and editable. The DMG is a snowy dusk; its mid-tone sky keeps Finder's labels readable in both
+    light and dark appearance.
 
 ## Open product questions
 

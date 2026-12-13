@@ -325,3 +325,68 @@ struct CourtesyTests {
         }
     }
 }
+
+@Suite("Sun path, stars and clouds")
+struct SkyLookTests {
+    static let equinoxNoon = Date(timeIntervalSince1970: 1_742_472_420)  // 2025-03-20 12:07 UTC
+
+    @Test func daylightSpanAtTheEquator() throws {
+        let span = try #require(SolarPosition.daylightSpan(containing: Self.equinoxNoon, latitude: 0, longitude: 0))
+        let hours = span.sunset.timeIntervalSince(span.sunrise) / 3600
+        #expect(abs(hours - 12.1) < 0.2)
+        #expect(span.noonElevation > 85)
+        #expect(abs((span.progress(at: Self.equinoxNoon) ?? 0) - 0.5) < 0.02)
+    }
+
+    @Test func polarNightHasNoDaylight() {
+        let midwinter = Date(timeIntervalSince1970: 1_766_318_400)  // 2025-12-21 12:00 UTC
+        #expect(SolarPosition.daylightSpan(containing: midwinter, latitude: 80, longitude: 0) == nil)
+    }
+
+    @Test func sunTravelsFromSunriseToSunset() throws {
+        let span = try #require(SolarPosition.daylightSpan(containing: Self.equinoxNoon, latitude: 0, longitude: 0))
+        func config(at date: Date) -> SceneConfig {
+            var config = SceneConfig()
+            SceneDirector.applySky(
+                to: &config, date: date, latitude: 0, longitude: 0, isDay: true, cloudCover: 0, clearSky: true)
+            return config
+        }
+        let morning = config(at: span.sunrise.addingTimeInterval(30 * 60))
+        let noon = config(at: Self.equinoxNoon)
+        let evening = config(at: span.sunset.addingTimeInterval(-30 * 60))
+        #expect(morning.sunProgress < 0.1)
+        #expect(abs(noon.sunProgress - 0.5) < 0.03)
+        #expect(evening.sunProgress > 0.9)
+        #expect(noon.sunHeight > 0.95)
+        #expect(morning.sunWarmth > 0.5)
+        #expect(noon.sunWarmth < 0.1)
+        #expect(noon.sun > morning.sun)
+        // After sunset: no glow.
+        #expect(config(at: span.sunset.addingTimeInterval(3600)).sun == 0)
+    }
+
+    @Test func clearNightsShowStars() {
+        var config = SceneConfig()
+        let midnight = Self.equinoxNoon.addingTimeInterval(12 * 3600)
+        SceneDirector.applySky(
+            to: &config, date: midnight, latitude: 0, longitude: 0, isDay: false, cloudCover: 0, clearSky: true)
+        #expect(config.stars > 0.9)
+        var cloudy = SceneConfig()
+        SceneDirector.applySky(
+            to: &cloudy, date: midnight, latitude: 0, longitude: 0, isDay: false, cloudCover: 0, clearSky: false)
+        #expect(cloudy.stars == 0)
+    }
+
+    @Test func precipitationBringsCloudsStormsAreDarkest() {
+        let date = Self.equinoxNoon
+        let snow = SceneDirector.config(for: .snow, effects: .all, date: date, coordinate: nil)
+        let rain = SceneDirector.config(for: .rain, effects: .all, date: date, coordinate: nil)
+        let storm = SceneDirector.config(for: .storm, effects: .all, date: date, coordinate: nil)
+        let sun = SceneDirector.config(for: .sun, effects: .all, date: date, coordinate: nil)
+        #expect(snow.clouds > 0.4)
+        #expect(sun.clouds == 0)
+        #expect(snow.cloudDarkness < rain.cloudDarkness)
+        #expect(rain.cloudDarkness < storm.cloudDarkness)
+        #expect(storm.clouds > rain.clouds)
+    }
+}

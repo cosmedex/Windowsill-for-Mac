@@ -16,7 +16,7 @@ final class AppModel {
     private(set) var weatherProblem: WeatherService.Problem?
     private(set) var locationStatus: LocationService.Status = .notDetermined
     /// While the welcome panel is up, a few flakes fall behind it.
-    var isShowingWelcome = false { didSet { refreshScene() } }
+    var isShowingWelcome = false { didSet { refreshScene(pace: .user) } }
 
     @ObservationIgnored let location = LocationService()
     @ObservationIgnored let weather = WeatherService()
@@ -27,7 +27,7 @@ final class AppModel {
     @ObservationIgnored private var lightning = LightningScheduler(seed: UInt64.random(in: 1...UInt64.max))
     @ObservationIgnored private var resumeTask: Task<Void, Never>?
     @ObservationIgnored private var sceneTimer: Timer?
-    @ObservationIgnored private var lastAppliedIntensity: Intensity?
+    @ObservationIgnored private var lastForcedWeather: ForcedWeather?
     @ObservationIgnored private lazy var settingsWindow = SettingsWindowController(model: self)
     @ObservationIgnored private lazy var welcomeWindow = WelcomeWindowController(model: self)
 
@@ -52,19 +52,20 @@ final class AppModel {
         weather.locationDenied = { [weak self] in self?.locationStatus == .denied }
         weather.onSnapshot = { [weak self] snapshot in
             self?.liveSnapshot = snapshot
-            self?.refreshScene()
+            self?.refreshScene(pace: .weather)
         }
         weather.onProblem = { [weak self] problem in self?.weatherProblem = problem }
 
         environment.setUserPaused(isPaused)
         environment.start()
         overlay.start()
-        refreshScene(immediately: true)
+        lastForcedWeather = settings.forcedWeather
+        refreshScene(pace: .immediate)
         weather.start()
 
         // The sun and moon move slowly; re-aim them every minute.
         sceneTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshScene() }
+            MainActor.assumeIsolated { self?.refreshScene(pace: .weather) }
         }
 
         if !settings.hasCompletedWelcome {
@@ -79,7 +80,15 @@ final class AppModel {
     private func settingsChanged() {
         environment.setUserPaused(isPaused)
         overlay?.rebuild()
-        refreshScene()
+        if settings.forcedWeather != lastForcedWeather {
+            let backToLive = settings.forcedWeather == nil
+            lastForcedWeather = settings.forcedWeather
+            // Back to Live: make sure the live weather is current, not whatever was last fetched.
+            if backToLive, Date().timeIntervalSince(liveSnapshot?.fetchedAt ?? .distantPast) > 10 * 60 {
+                weather.refreshNow()
+            }
+        }
+        refreshScene(pace: .user)
     }
 
     // MARK: - Location and weather
@@ -131,30 +140,41 @@ final class AppModel {
 
     // MARK: - The scene
 
+    /// How quickly a scene change blends in.
+    enum ScenePace {
+        /// The user changed something (a weather, Live, an effect): respond within seconds.
+        case user
+        /// The weather itself changed: drift over 45 seconds, as weather does.
+        case weather
+        /// At launch: show the restored scene straight away.
+        case immediate
+    }
+
     /// Recomputes the scene the displays should blend toward.
-    func refreshScene(immediately: Bool = false) {
+    func refreshScene(pace: ScenePace) {
         let now = Date()
         let effects = settings.effectToggles
         let coordinate = liveSnapshot?.coordinate ?? settings.place?.coordinate ?? settings.lastAutomaticCoordinate
         let target: SceneConfig
-        let duration: TimeInterval
         if let forced = settings.forcedWeather {
             target = SceneDirector.config(for: forced, effects: effects, date: now, coordinate: coordinate)
-            duration = SceneDirector.forcedTransition
         } else if isShowingWelcome && liveSnapshot == nil {
             var preview = SceneDirector.config(for: .snow, effects: effects, date: now, coordinate: coordinate)
             preview.snow = 0.3
             preview.accumulates = false
             target = preview
-            duration = SceneDirector.forcedTransition
         } else if let liveSnapshot {
             target = SceneDirector.config(for: liveSnapshot, effects: effects, date: now)
-            duration = SceneDirector.liveTransition
         } else {
             target = .calm
-            duration = SceneDirector.liveTransition
         }
-        director.setTarget(target, at: now, duration: immediately ? 0 : duration)
+        let duration: TimeInterval =
+            switch pace {
+            case .user: SceneDirector.forcedTransition
+            case .weather: SceneDirector.liveTransition
+            case .immediate: 0
+            }
+        director.setTarget(target, at: now, duration: duration)
         overlay?.wakeAll()
     }
 
@@ -197,7 +217,7 @@ final class AppModel {
             default: return "Waiting for weather…"
             }
         }
-        var line = liveSnapshot.condition.displayName
+        var line = "Live: " + liveSnapshot.condition.displayName
         if let locationName { line += " · \(locationName)" }
         if weatherProblem == .unreachable { line += " (offline)" }
         return line
@@ -301,6 +321,14 @@ extension AppModel: SceneHost {
         case .subtle: 0.8
         case .medium: 0.9
         case .full: 1
+        }
+    }
+
+    var lightIntensity: Float {
+        switch settings.intensity {
+        case .subtle: 0.75
+        case .medium: 1
+        case .full: 1.6
         }
     }
 

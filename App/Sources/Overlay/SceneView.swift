@@ -9,6 +9,8 @@ protocol SceneHost: AnyObject {
     /// Lightning brightness for this moment (shared by every display, so flashes stay in sync).
     func flashBrightness(at time: Double, storm: Float) -> Float
     var particleOpacity: Float { get }
+    /// Strength of light effects (sun, fog, clouds, night sky) for the intensity tier.
+    var lightIntensity: Float { get }
     /// "Snow (chosen by you)", "Rain", … for the debug overlay.
     var debugCondition: String { get }
 }
@@ -196,7 +198,9 @@ final class SceneView: NSView {
         let particles = showsParticles ? simulation.activeParticleCount : 0
         let hasPile =
             simulation.heightfield.maxHeight > 0.05 || simulation.caps.contains { $0.heights.contains { $0 > 0.05 } }
-        let hasLight = config.sun > 0.001 || config.fog > 0.001 || config.moon > 0.001 || flash > 0
+        let hasLight =
+            config.sun > 0.001 || config.fog > 0.001 || config.moon > 0.001 || config.stars > 0.001
+            || config.clouds > 0.001 || flash > 0
         let falling = showsParticles && (config.snow > 0.001 || config.rain > 0.001 || config.storm > 0.001)
         stats.particles = particles
         stats.pileHeight = simulation.heightfield.maxHeight
@@ -205,7 +209,7 @@ final class SceneView: NSView {
         let frame = FrameParameters(
             config: config, showsParticles: showsParticles, flash: flash,
             time: Float(time.truncatingRemainder(dividingBy: 10_000)),
-            particleOpacity: host.particleOpacity)
+            particleOpacity: host.particleOpacity, lightIntensity: host.lightIntensity)
         renderer.render(simulation: simulation, frame: frame, to: metalLayer)
         return true
     }
