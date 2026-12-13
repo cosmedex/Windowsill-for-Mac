@@ -86,7 +86,8 @@ struct RaindropTests {
         var sim = makeSimulation()
         for _ in 0..<(60 * 10) { sim.step(dt: 1.0 / 60, config: SceneConfig(droplets: 1)) }
         var buffer = [ParticleInstance](
-            repeating: ParticleInstance(position: .zero, size: .zero, direction: SIMD2(0, 1), alpha: 0, kind: 0, softness: 0),
+            repeating: ParticleInstance(
+                position: .zero, size: .zero, direction: SIMD2(0, 1), alpha: 0, kind: 0, softness: 0),
             count: sim.instanceCapacity)
         let written = buffer.withUnsafeMutableBufferPointer { sim.writeInstances(into: $0, intensity: 1) }
         #expect(written > 0)

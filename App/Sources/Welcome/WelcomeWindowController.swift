@@ -116,11 +116,10 @@ final class MenuBarPointer {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(6))
             guard let panel = self?.panel else { return }
-            NSAnimationContext.runAnimationGroup { context in
+            await NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.6
                 panel.animator().alphaValue = 0
             }
-            try? await Task.sleep(for: .seconds(0.7))
             panel.orderOut(nil)
             self?.panel = nil
         }
@@ -136,7 +135,8 @@ final class MenuBarPointer {
     private static func fallbackAnchor() -> CGRect? {
         guard let screen = NSScreen.main else { return nil }
         let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
-        return CGRect(x: screen.frame.maxX - 220, y: screen.frame.maxY - menuBarHeight, width: 24, height: menuBarHeight)
+        return CGRect(
+            x: screen.frame.maxX - 220, y: screen.frame.maxY - menuBarHeight, width: 24, height: menuBarHeight)
     }
 }
 

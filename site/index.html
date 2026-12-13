@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Same-origin only. The Pages workflow adds GoatCounter here only when GOATCOUNTER_CODE is set. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <title>Windowsill: the weather outside, quietly on your Mac’s desktop</title>
+  <meta name="description" content="A free, open source menu bar app for macOS that turns the real local weather into calm desktop atmosphere: snow that drifts behind the Dock, rain on the glass, the sun’s path and the moon’s real phase. No analytics, no accounts.">
+  <link rel="canonical" href="https://cosmedex.github.io/Windowsill-for-Mac/">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#141a33">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Windowsill">
+  <meta property="og:title" content="Windowsill: the weather outside, quietly on your desktop">
+  <meta property="og:description" content="Free and open source for macOS. Real local weather as calm ambient animation: snow that piles up behind the Dock, rain, sun, fog and a real-phase moon. It never tracks you.">
+  <meta property="og:url" content="https://cosmedex.github.io/Windowsill-for-Mac/">
+  <meta property="og:image" content="https://cosmedex.github.io/Windowsill-for-Mac/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Snow settled in a soft drift behind the macOS Dock at dusk">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Windowsill: the weather outside, quietly on your desktop">
+  <meta name="twitter:description" content="Free, open source, calm. Real local weather on your Mac’s desktop, and it never phones home.">
+  <meta name="twitter:image" content="https://cosmedex.github.io/Windowsill-for-Mac/assets/og.jpg">
+
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+  <!-- goatcounter -->
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="hero">
+    <div class="snow" aria-hidden="true"></div>
+
+    <nav class="nav wrap" aria-label="Main">
+      <a class="brand" href="./">
+        <img src="assets/icon.png" alt="" width="28" height="28">
+        <span>Windowsill</span>
+      </a>
+      <ul>
+        <li><a href="#weather">Weather</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#install">Install</a></li>
+        <li><a href="https://github.com/cosmedex/Windowsill-for-Mac">GitHub</a></li>
+      </ul>
+    </nav>
+
+    <div class="hero-copy wrap">
+      <img class="hero-icon" src="assets/icon.png" alt="" width="104" height="104">
+      <h1>The weather outside, quietly on your desktop.</h1>
+      <p class="lede">
+        When it snows outside, it snows on your screen and a soft drift piles up behind the Dock.
+        When it rains, rain falls. On a clear night, faint stars come out. A free, open source
+        menu bar app for macOS.
+      </p>
+
+      <div class="command" role="group" aria-label="Install command">
+        <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/cosmedex/Windowsill-for-Mac/main/scripts/install.sh | bash</code>
+        <button class="copy" type="button" data-copy="install-cmd" aria-label="Copy install command">Copy</button>
+      </div>
+      <p class="hero-meta">
+        <span>Verifies checksums and build provenance</span><span class="dot" aria-hidden="true">·</span><span>macOS 14 or later</span><span class="dot" aria-hidden="true">·</span><a href="https://github.com/cosmedex/Windowsill-for-Mac">Source on GitHub</a>
+      </p>
+    </div>
+
+    <figure class="shot hero-shot wrap">
+      <img src="assets/snow.jpg" srcset="assets/snow-960.jpg 960w, assets/snow.jpg 1920w"
+           sizes="(min-width: 1180px) 1120px, 94vw" width="1920" height="1080"
+           alt="A Mac desktop at dusk with snow falling and a lumpy drift of snow banked behind the Dock">
+    </figure>
+  </header>
+
+  <main id="main">
+
+    <section id="weather" class="section wrap">
+      <header class="section-head">
+        <p class="eyebrow">Every kind of weather</p>
+        <h2>Atmosphere, not a weather app.</h2>
+        <p>Windowsill checks the forecast for where you are every 15 minutes and lets it drift onto
+          your desktop, slowly, behind your windows like the wallpaper. Real captures of the app,
+          all of them.</p>
+      </header>
+
+      <ul class="weather-grid">
+        <li>
+          <figure class="shot"><img src="assets/snow-drift-960.jpg" width="960" height="540" loading="lazy"
+            alt="Close up of the snow drift resting on top of the Dock"></figure>
+          <h3>Snow</h3>
+          <p>Flakes drift with the real wind and settle into a lumpy drift behind the Dock. When it
+            warms up, the drift melts away.</p>
+        </li>
+        <li>
+          <figure class="shot"><img src="assets/rain-960.jpg" srcset="assets/rain-960.jpg 960w, assets/rain.jpg 1920w"
+            sizes="(min-width: 760px) 540px, 94vw" width="960" height="540" loading="lazy"
+            alt="Fine rain falling across a pale blue daytime desktop"></figure>
+          <h3>Rain</h3>
+          <p>From fine drizzle to a downpour: streaks falling past, and drops that bead on the glass.</p>
+        </li>
+        <li>
+          <figure class="shot"><img src="assets/storm-960.jpg" srcset="assets/storm-960.jpg 960w, assets/storm.jpg 1920w"
+            sizes="(min-width: 760px) 540px, 94vw" width="960" height="540" loading="lazy"
+            alt="Heavy rain under a dark band of cloud at dusk"></figure>
+          <h3>Storm</h3>
+          <p>Heavier rain under darker cloud, with rare, gentle lightning: one soft flash at most
+            every 20 seconds, and never with Reduce Motion on.</p>
+        </li>
+        <li>
+          <figure class="shot"><img src="assets/sun-960.jpg" srcset="assets/sun-960.jpg 960w, assets/sun.jpg 1920w"
+            sizes="(min-width: 760px) 540px, 94vw" width="960" height="540" loading="lazy"
+            alt="Warm sunlight glowing over a daytime desktop"></figure>
+          <h3>Sun</h3>
+          <p>A warm glow with soft sunbeams that follows the sun from sunrise on the left, over the
+            top at noon, to sunset on the right.</p>
+        </li>
+        <li>
+          <figure class="shot"><img src="assets/fog-960.jpg" srcset="assets/fog-960.jpg 960w, assets/fog.jpg 1920w"
+            sizes="(min-width: 760px) 540px, 94vw" width="960" height="540" loading="lazy"
+            alt="Soft banks of fog drifting over a blue desktop"></figure>
+          <h3>Fog</h3>
+          <p>Slow, soft banks of fog that wander across the desktop and thin out as the day clears.</p>
+        </li>
+        <li>
+          <figure class="shot"><img src="assets/clear-night-960.jpg" srcset="assets/clear-night-960.jpg 960w, assets/clear-night.jpg 1920w"
+            sizes="(min-width: 760px) 540px, 94vw" width="960" height="540" loading="lazy"
+            alt="A clear night sky with faint stars and a crescent moon"></figure>
+          <h3>Clear night</h3>
+          <p>Faint, twinkling stars and a moon in tonight’s real phase, worked out on your Mac.</p>
+        </li>
+      </ul>
+
+      <p class="aside">And the small things: frost feathering in from the corners when it’s freezing,
+        and a faint band of cloud along the top whenever it rains or snows. Prefer a different sky?
+        Pick any weather from the menu bar, or leave it on Live.</p>
+    </section>
+
+    <section id="courtesy" class="section band">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Courteous by design</p>
+          <h2>Calm enough to forget it’s there.</h2>
+          <p>It starts at Subtle; you turn it up if you want more. And it gets out of the way whenever
+            no one can see it, so it doesn’t cost you battery for nothing.</p>
+        </header>
+
+        <ul class="facts">
+          <li>
+            <h3>Out of sight, at rest</h3>
+            <p>Stops drawing when your windows cover the desktop, an app is full screen, or the Mac is
+              locked or asleep. With nothing to show, it idles completely.</p>
+          </li>
+          <li>
+            <h3>Kind to your battery</h3>
+            <p>Caps itself at 30 fps on battery, rests in Low Power Mode, and eases off when the Mac
+              runs warm. Slow light like the sun redraws only a few times a second.</p>
+          </li>
+          <li>
+            <h3>Reduce Motion, respected</h3>
+            <p>With Reduce Motion on, the scene settles into one still, gently shaded frame, and
+              lightning never happens.</p>
+          </li>
+          <li>
+            <h3>Not on your video call</h3>
+            <p>Hidden from screenshots and screen sharing by default, so the weather stays on your
+              side of the glass.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="privacy" class="section wrap privacy">
+      <header class="section-head">
+        <p class="eyebrow">Privacy</p>
+        <h2>It never phones home.</h2>
+        <p>Windowsill collects nothing: no analytics, no accounts, no tracking. The only network calls
+          it makes are for the weather and for city search.</p>
+      </header>
+      <ul class="checks">
+        <li>It talks only to <a href="https://open-meteo.com">Open-Meteo</a>: your forecast every
+          15 minutes, and city search when you look one up.</li>
+        <li>Automatic location is optional and asks first. Coordinates are rounded to about 1&nbsp;km
+          before they leave your Mac. With a city, only the name you type is sent.</li>
+        <li>It reads only the size and position of windows, never their contents or titles.</li>
+        <li>It runs in the App Sandbox. Open-Meteo sees your IP address, as any website would.</li>
+      </ul>
+      <!-- counter:off -->
+      <p class="note">This page doesn’t count visits either. It loads nothing from anyone else.</p>
+      <!-- /counter:off -->
+      <!-- counter:on
+      <p class="note">This page counts visits with <a href="https://www.goatcounter.com">GoatCounter</a>, which stores no personal data and uses no cookies; the app itself never phones home.</p>
+      /counter:on -->
+    </section>
+
+    <section id="install" class="section band">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Install</p>
+          <h2>One line in Terminal.</h2>
+          <p>It downloads the latest release from GitHub, checks it, installs it to Applications and
+            starts it. Run it again any time to update.</p>
+        </header>
+
+        <div class="command command-light" role="group" aria-label="Install command">
+          <code id="install-cmd-2">curl -fsSL https://raw.githubusercontent.com/cosmedex/Windowsill-for-Mac/main/scripts/install.sh | bash</code>
+          <button class="copy" type="button" data-copy="install-cmd-2" aria-label="Copy install command">Copy</button>
+        </div>
+
+        <ol class="steps">
+          <li><strong>Paste it into Terminal</strong> (in Applications › Utilities) and press Return.
+            It never asks for your password.</li>
+          <li><strong>Look in the menu bar.</strong> Windowsill has no Dock icon. Choose your city or
+            allow your location, and the weather drifts in.</li>
+          <li><strong>Prefer a download?</strong> Get the DMG from
+            <a href="https://github.com/cosmedex/Windowsill-for-Mac/releases">Releases</a>. macOS will
+            block the first open: go to System Settings › Privacy &amp; Security and click Open Anyway.</li>
+        </ol>
+
+        <div class="faq">
+          <h3 class="faq-title">Questions</h3>
+
+          <details>
+            <summary>Why isn’t it signed by Apple?</summary>
+            <p>Apple only lets apps open without a warning if the developer pays for a Developer ID and
+              Apple notarizes each release. Windowsill is free, so for now its releases are built in
+              public by GitHub Actions from the code in the repository, and unsigned. Files downloaded
+              with <code>curl</code> aren’t marked as quarantined, which is why the one-line installer
+              doesn’t trigger the warning. Builds you make yourself in Xcode open without any warning too.</p>
+          </details>
+
+          <details>
+            <summary>How can I check what I’m installing?</summary>
+            <p>The installer only downloads from this repository’s releases over HTTPS, refuses to
+              install without a matching <code>SHA256SUMS</code>, and checks the app’s signature and
+              bundle identity. Every release DMG also carries a build-provenance attestation, which
+              proves the repository’s own workflow built it. The installer verifies it automatically
+              when the GitHub CLI is installed and signed in, or you can check it yourself:</p>
+            <pre><code>gh attestation verify Windowsill-&lt;version&gt;.dmg -R cosmedex/Windowsill-for-Mac</code></pre>
+            <p>You can also read <a href="https://github.com/cosmedex/Windowsill-for-Mac/blob/main/scripts/install.sh">the
+              installer</a> before running it, or <a href="https://github.com/cosmedex/Windowsill-for-Mac#build-from-source">build
+              from source</a>. More in <a href="https://github.com/cosmedex/Windowsill-for-Mac/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+          </details>
+
+          <details>
+            <summary>How do I uninstall it?</summary>
+            <p>Choose Quit from Windowsill’s menu bar menu, then drag Windowsill from Applications to
+              the Trash. To remove its settings and saved snow too, delete this folder:</p>
+            <pre><code>~/Library/Containers/io.github.cosmedex.windowsill</code></pre>
+          </details>
+
+          <details>
+            <summary>Will it drain my battery?</summary>
+            <p>No. It draws nothing when no one can see it, sleeps when there’s no weather to show,
+              caps itself at 30 fps on battery, and pauses in Low Power Mode. Settings › Advanced ›
+              Show debug overlay shows the live numbers.</p>
+          </details>
+
+          <details>
+            <summary>I don’t see anything.</summary>
+            <p>The weather sits behind your windows, like the wallpaper. Look at an uncovered part of
+              the desktop, or pick Weather › Heavy Snow in the menu. If the menu bar icon is hidden
+              behind the notch, open Windowsill again from Applications to get Settings.</p>
+          </details>
+
+          <details>
+            <summary>Is the lightning safe for photosensitivity?</summary>
+            <p>It’s rare (at most once every 20 seconds), brightens the screen by under 8%, ramps up
+              gently, and never happens with Reduce Motion on.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="40" height="40">
+        <p><strong>Windowsill</strong><br>Free and open source, MIT License.</p>
+      </div>
+      <div class="credits">
+        <p>Weather data by <a href="https://open-meteo.com">Open-Meteo.com</a>, licensed under
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          Updates by <a href="https://sparkle-project.org">Sparkle</a>.</p>
+        <p><a href="https://github.com/cosmedex/Windowsill-for-Mac">GitHub</a>
+          <span class="dot" aria-hidden="true">·</span>
+          <a href="https://github.com/cosmedex/Windowsill-for-Mac/releases">Releases</a>
+          <span class="dot" aria-hidden="true">·</span>
+          <a href="https://github.com/cosmedex/Windowsill-for-Mac/blob/main/SECURITY.md">Security</a>
+          <span class="dot" aria-hidden="true">·</span>
+          <a href="https://github.com/cosmedex/Windowsill-for-Mac/issues">Feedback</a></p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

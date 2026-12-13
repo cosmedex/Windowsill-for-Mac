@@ -1,0 +1,241 @@
+name: Stats
+
+# Records public adoption numbers once a week: release downloads, stars, forks, watchers and, when
+# the token allows, GitHub's own traffic numbers. Nothing here comes from the app, which never phones
+# home. Data lives on the `stats` branch (append-only CSV + JSON lines, plus a STATS.md summary), so
+# main's history and CI stay clean. See docs/TRACKING.md.
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: stats
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # push to the stats branch only
+    env:
+      REPO: ${{ github.repository }}
+      # Releases, stars and the push use the workflow's own token.
+      GH_TOKEN: ${{ github.token }}
+      # The traffic API needs push access. GITHUB_TOKEN usually gets a 403 there; a fine-grained
+      # STATS_TOKEN secret with "Administration: read" on this repository enables it.
+      TRAFFIC_TOKEN: ${{ secrets.STATS_TOKEN || github.token }}
+    steps:
+      - name: Check out the stats branch
+        run: |
+          set -euo pipefail
+          # Authenticate git through the environment so the token is never written to disk.
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          {
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic $auth"
+          } >> "$GITHUB_ENV"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+
+          url="https://github.com/$REPO.git"
+          if git ls-remote --exit-code --heads "$url" stats > /dev/null; then
+            git clone --quiet --depth 1 --branch stats --single-branch "$url" stats
+          else
+            echo "No stats branch yet: starting one with no history from main."
+            git init --quiet -b stats stats
+            git -C stats remote add origin "$url"
+          fi
+
+      - name: Fetch the numbers
+        working-directory: stats
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/raw"
+          mkdir -p "$raw"
+
+          gh api "repos/$REPO" > "$raw/repo.json"
+
+          # One object per release across all pages; no releases yet gives [].
+          gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[]' \
+            | jq -s '[.[] | select(.draft | not)
+                     | {tag: .tag_name, published_at, prerelease,
+                        assets: [.assets[] | {name, downloads: .download_count}]}]' \
+            > "$raw/releases.json"
+
+          # Traffic: GitHub keeps 14 days and needs push access. Skip it on 403.
+          traffic_ok=true
+          for endpoint in views clones popular/referrers popular/paths; do
+            out="$raw/traffic-${endpoint//\//-}.json"
+            if ! GH_TOKEN="$TRAFFIC_TOKEN" gh api "repos/$REPO/traffic/$endpoint" > "$out" 2> "$raw/err.txt"; then
+              if grep -q "HTTP 403" "$raw/err.txt"; then
+                echo "::notice::Traffic skipped: the token can't read traffic (403). Add a STATS_TOKEN secret to record it (docs/TRACKING.md)."
+                traffic_ok=false
+                break
+              fi
+              cat "$raw/err.txt" >&2
+              exit 1
+            fi
+          done
+          if [ "$traffic_ok" = true ]; then
+            jq -n --slurpfile v "$raw/traffic-views.json" --slurpfile c "$raw/traffic-clones.json" \
+              --slurpfile r "$raw/traffic-popular-referrers.json" --slurpfile p "$raw/traffic-popular-paths.json" \
+              '{views: $v[0], clones: $c[0], referrers: $r[0], paths: $p[0]}' > "$raw/traffic.json"
+          else
+            echo null > "$raw/traffic.json"
+          fi
+
+      - name: Append to the CSV and JSON files
+        working-directory: stats
+        run: |
+          set -euo pipefail
+          raw="$RUNNER_TEMP/raw"
+          today="$(date -u +%Y-%m-%d)"
+          now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+          if [ -f repo.csv ] && grep -q "^\"$today\"," repo.csv; then
+            echo "Already recorded today ($today); nothing appended."
+            echo "SKIP_COMMIT=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          # One JSON line per run: the full snapshot, the source for STATS.md.
+          jq -c -n --arg date "$today" --arg at "$now" \
+            --slurpfile repo "$raw/repo.json" --slurpfile rel "$raw/releases.json" --slurpfile tr "$raw/traffic.json" '
+            ($rel[0]) as $releases
+            | {date: $date, recorded_at: $at,
+               stars: $repo[0].stargazers_count, forks: $repo[0].forks_count,
+               watchers: $repo[0].subscribers_count, open_issues: $repo[0].open_issues_count,
+               dmg_downloads: ([$releases[].assets[] | select(.name | endswith(".dmg")) | .downloads] | add // 0),
+               all_downloads: ([$releases[].assets[].downloads] | add // 0),
+               releases: $releases,
+               traffic: $tr[0]}' >> snapshots.jsonl
+          snap="$(tail -n 1 snapshots.jsonl)"
+
+          header() { [ -f "$1" ] || echo "$2" > "$1"; }
+
+          header repo.csv "date,stars,forks,watchers,open_issues,dmg_downloads,all_downloads"
+          jq -r '[.date, .stars, .forks, .watchers, .open_issues, .dmg_downloads, .all_downloads] | @csv' \
+            <<< "$snap" >> repo.csv
+
+          header downloads.csv "date,release,asset,downloads"
+          jq -r '.date as $d | .releases[] | .tag as $t | .assets[] | [$d, $t, .name, .downloads] | @csv' \
+            <<< "$snap" >> downloads.csv
+
+          if [ "$(jq '.traffic != null' <<< "$snap")" = true ]; then
+            # Daily views and clones: only complete days (before today, UTC) not already recorded.
+            header traffic.csv "recorded,day,kind,count,uniques"
+            tail -n +2 traffic.csv | jq -R -s --argjson s "$snap" -r '
+              (split("\n") | map(select(length > 0) | split(",")[1:3] | join(","))) as $have
+              | $s.date as $d
+              | ($s.traffic.views.views[] | [$d, .timestamp[:10], "views", .count, .uniques]),
+                ($s.traffic.clones.clones[] | [$d, .timestamp[:10], "clones", .count, .uniques])
+              | select(.[1] < $d)
+              | @csv
+              | select((split(",")[1:3] | join(",")) as $k | $have | index([$k]) | not)' >> traffic.csv
+
+            header referrers.csv "date,referrer,count,uniques"
+            jq -r '.date as $d | .traffic.referrers[] | [$d, .referrer, .count, .uniques] | @csv' \
+              <<< "$snap" >> referrers.csv
+
+            header paths.csv "date,path,title,count,uniques"
+            jq -r '.date as $d | .traffic.paths[] | [$d, .path, .title, .count, .uniques] | @csv' \
+              <<< "$snap" >> paths.csv
+          fi
+
+      - name: Write STATS.md
+        if: env.SKIP_COMMIT != '1'
+        working-directory: stats
+        run: |
+          set -euo pipefail
+          jq -s -r '
+            def day: strptime("%Y-%m-%d") | mktime / 86400 | floor;
+            def num: tostring | [scan("\\d{1,3}(?=(?:\\d{3})*$)")] | join(",");
+            def cell: tostring | gsub("\\|"; "\\|") | gsub("\n"; " ");
+            def fmt: if . == null then "–" else num end;
+            def delta: if . == null then "–" elif . > 0 then "+\(num)" elif . < 0 then "−\(-. | num)" else "0" end;
+            def sumc: map(.count) | add // 0;
+
+            .[-1] as $now
+            | ($now.date | day) as $today
+            | ((([.[:-1][] | select((.date | day) <= $today - 7)] | last) // (.[:-1] | first))) as $prev
+            | def change(f): if $prev == null then null else ($now | f) - ($prev | f) end;
+            ($now.traffic) as $t
+            | (if $t then [$t.views.views[] | select(.timestamp[:10] < $now.date)] else [] end) as $vd
+            | (if $t then [$t.clones.clones[] | select(.timestamp[:10] < $now.date)] else [] end) as $cd
+            | def week(a): (a[-7:] | sumc);
+            def lastweek(a): (if (a | length) >= 14 then a[-14:-7] | sumc else null end);
+            [
+              "# Windowsill adoption",
+              "",
+              "Public GitHub numbers only. The app never phones home. Recorded weekly by the Stats workflow; see `docs/TRACKING.md` on `main`.",
+              "",
+              "As of **\($now.date)**" + (if $prev then ", compared with \($prev.date)." else ". First snapshot, so no comparison yet." end),
+              "",
+              "| | Total | Week over week |",
+              "|---|---:|---:|",
+              "| DMG downloads, all releases | \($now.dmg_downloads | fmt) | \(change(.dmg_downloads) | delta) |",
+              "| All release asset downloads | \($now.all_downloads | fmt) | \(change(.all_downloads) | delta) |",
+              "| Stars | \($now.stars | fmt) | \(change(.stars) | delta) |",
+              "| Forks | \($now.forks | fmt) | \(change(.forks) | delta) |",
+              "| Watchers | \($now.watchers | fmt) | \(change(.watchers) | delta) |",
+              (if $t then
+                "| Repository views, last 7 full days | \(week($vd) | fmt) | \(if lastweek($vd) == null then "–" else (week($vd) - lastweek($vd)) | delta end) |",
+                "| Unique visitors, last 14 days | \($t.views.uniques | fmt) | – |",
+                "| Clones, last 7 full days | \(week($cd) | fmt) | \(if lastweek($cd) == null then "–" else (week($cd) - lastweek($cd)) | delta end) |"
+               else empty end),
+              "",
+              "## Downloads by release",
+              "",
+              (if ($now.releases | length) == 0 then "No releases yet." else
+                "| Release | Published | DMG | All assets |",
+                "|---|---|---:|---:|",
+                ($now.releases[]
+                  | "| \(.tag | cell)\(if .prerelease then " (pre-release)" else "" end) | \((.published_at // "")[:10]) | \([.assets[] | select(.name | endswith(".dmg")) | .downloads] | add // 0 | fmt) | \([.assets[].downloads] | add // 0 | fmt) |")
+              end),
+              "",
+              (if $t then
+                "## Top referrers, last 14 days",
+                "",
+                (if ($t.referrers | length) == 0 then "None yet." else
+                  "| Referrer | Views | Unique |", "|---|---:|---:|",
+                  ($t.referrers[:10][] | "| \(.referrer | cell) | \(.count | fmt) | \(.uniques | fmt) |")
+                end),
+                "",
+                "## Popular pages, last 14 days",
+                "",
+                (if ($t.paths | length) == 0 then "None yet." else
+                  "| Path | Views | Unique |", "|---|---:|---:|",
+                  ($t.paths[:10][] | "| `\(.path | cell)` | \(.count | fmt) | \(.uniques | fmt) |")
+                end)
+               else
+                "## Traffic",
+                "",
+                "Not recorded: the workflow token can’t read traffic. Add a `STATS_TOKEN` secret (see `docs/TRACKING.md`)."
+               end),
+              "",
+              "---",
+              "",
+              "Files: `repo.csv`, `downloads.csv`, `traffic.csv`, `referrers.csv`, `paths.csv` (append-only) and `snapshots.jsonl` (one full snapshot per run). Updated \($now.recorded_at)."
+            ] | .[]' snapshots.jsonl > STATS.md
+          cat STATS.md
+
+      - name: Push to the stats branch
+        if: env.SKIP_COMMIT != '1'
+        working-directory: stats
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes."
+            exit 0
+          fi
+          git commit --quiet -m "Stats for $(date -u +%Y-%m-%d)"
+          git push --quiet origin HEAD:stats

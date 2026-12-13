@@ -10,6 +10,7 @@ on:
     paths:
       - packaging/screenshots/**
       - App/Sources/Renderer/**
+      - App/Sources/Welcome/**
       - .github/workflows/screenshots.yml
 
 # Read-only by default. Only the small commit job below can write, and it runs no build tools.
@@ -73,7 +74,7 @@ jobs:
           mkdir -p docs/screenshots
           shoot() {
             local name="$1" weather="$2" intensity="$3" wait="$4"; shift 4
-            "$APP" -onboarding.completed YES -privacy.hidesFromScreenCapture NO \
+            "$APP" -onboarding.completed "${ONBOARDED:-YES}" -privacy.hidesFromScreenCapture NO \
               -scene.forcedWeather "$weather" -scene.intensity "$intensity" -demo.ignoreReduceMotion YES "$@" \
               > "build/$name.log" 2>&1 &
             local pid=$!
@@ -89,13 +90,16 @@ jobs:
           shoot snow heavySnow full 40 -demo.fullDrift YES
           shoot storm storm full 25
           shoot clear-night clear full 15
+          # The welcome panel, as a first launch shows it (snow falling behind the frosted pane).
+          ONBOARDED=NO shoot welcome snow medium 12
           # Sunlight on a daytime desktop, as people would see it.
           kill "$(cat build/wallpaper.pid)" || true
           swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper-day.png &
           sleep 8
           shoot sun sun full 15
           shoot fog fog full 20
-          shoot rain rain full 20
+          # Long enough for drops to gather on the glass.
+          shoot rain rain full 35
           ls -la docs/screenshots
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

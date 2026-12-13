@@ -27,3 +27,4 @@ xcuserdata/
 *.provisionprofile
 .env
 sparkle_private_key*
+__pycache__/

@@ -137,7 +137,8 @@ struct WindowPreview: View {
 
     private func drawFog(_ canvas: inout GraphicsContext, size: CGSize, t: Double) {
         for i in 0..<5 {
-            let x = (rand(i, 1) + t * 0.008 * (1 + rand(i, 2))).truncatingRemainder(dividingBy: 1) * size.width * 1.6
+            let x =
+                (rand(i, 1) + t * 0.008 * (1 + rand(i, 2))).truncatingRemainder(dividingBy: 1) * size.width * 1.6
                 - size.width * 0.3
             let y = size.height * (0.3 + 0.6 * rand(i, 3))
             let w = size.width * (0.6 + 0.5 * rand(i, 4))

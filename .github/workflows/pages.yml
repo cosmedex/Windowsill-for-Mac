@@ -1,0 +1,94 @@
+name: Pages
+
+# Publishes the landing page in site/ to GitHub Pages. Static files, no build tools: this job only
+# copies the app icon in and, if the repository variable GOATCOUNTER_CODE is set, adds the cookieless
+# GoatCounter visit counter (and says so on the page). Without it, the page makes no third-party requests.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - docs/icon.png
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; never cancel one that's in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Assemble the site
+        env:
+          GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          cp -R site _site
+          # The icon is generated elsewhere; take whatever is current in docs/.
+          cp docs/icon.png _site/assets/icon.png
+
+          page=_site/index.html
+          if [ -n "${GOATCOUNTER_CODE:-}" ]; then
+            # A GoatCounter code is a subdomain name; refuse anything else rather than inject it.
+            if ! [[ "$GOATCOUNTER_CODE" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]]; then
+              echo "::error::GOATCOUNTER_CODE must be a GoatCounter site code (lowercase letters, digits, hyphens)"
+              exit 1
+            fi
+            endpoint="https://${GOATCOUNTER_CODE}.goatcounter.com"
+            tag="<script data-goatcounter=\"${endpoint}/count\" async src=\"https://gc.zgo.at/count.js\"></script>"
+            export endpoint tag
+            # Script tag, the "this page counts visits" sentence, and a CSP that allows exactly GoatCounter.
+            perl -0pi -e '
+              s{<!-- goatcounter -->}{$ENV{tag}};
+              s{\s*<!-- counter:off -->.*?<!-- /counter:off -->}{}s;
+              s{<!-- counter:on\s*(.*?)\s*/counter:on -->}{$1}s;
+              s{script-src \x27self\x27}{script-src \x27self\x27 https://gc.zgo.at};
+              s{img-src \x27self\x27}{img-src \x27self\x27 $ENV{endpoint}};
+              s{connect-src \x27none\x27}{connect-src $ENV{endpoint}};
+            ' "$page"
+            grep -q 'data-goatcounter=' "$page"
+            grep -q 'counts visits with' "$page"
+            echo "GoatCounter enabled (${endpoint})."
+          else
+            perl -0pi -e '
+              s{\s*<!-- goatcounter -->}{};
+              s{\s*<!-- counter:on.*?/counter:on -->}{}s;
+              s{\s*<!-- (/?)counter:off -->}{}g;
+            ' "$page"
+            echo "No GOATCOUNTER_CODE: the page makes no third-party requests."
+          fi
+          # Whatever happened above, no other third-party script may be on the page.
+          if grep -Eo '<script[^>]+src="https?://[^"]+"' "$page" | grep -v 'https://gc.zgo.at/count.js'; then
+            echo "::error::Unexpected third-party script"; exit 1
+          fi
+          find _site -type f | sort
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
