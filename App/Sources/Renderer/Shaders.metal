@@ -136,11 +136,13 @@ fragment float4 particle_fragment(ParticleOut in [[stage_in]],
         float rim = smoothstep(0.55, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r));
         a = core * in.alpha;
         color = mix(u.snowTint.rgb, u.snowTint.rgb * 0.6, rim * 0.45) * (0.94 + 0.06 * (1.0 - r));
-        // Against a bright sky real snow reads slightly grey at its edge: a faint dark halo (alpha,
-        // no colour) keeps flakes visible on white mountains and pale wallpapers.
-        float halo = (1.0 - smoothstep(0.85, kSnowSpread, r)) * (1.0 - core);
-        float shade = halo * 0.24 * in.alpha * (1.0 - 0.7 * in.softness);
-        return float4(color * a, a + shade * (1.0 - a));
+        // Against a bright sky real snow reads slightly grey: a faint shade (alpha, no colour) keeps
+        // flakes visible on white mountains and pale wallpapers.
+        // The shade covers the whole flake, centre included, so on white it reads as a soft grey
+        // dot, not a ring; the colour stays just under white so it still glows on dark wallpapers.
+        float body = 1.0 - smoothstep(0.7, kSnowSpread, r);
+        float shade = body * 0.2 * in.alpha * (1.0 - 0.7 * in.softness);
+        return float4(color * a * 0.9, a + shade * (1.0 - a));
     } else if (in.kind > 1.5) {
         // A raindrop on the glass: a small lens. It can't refract the desktop (that would need screen
         // capture), so it suggests one: a dark meniscus at the edge, a faint body, a bright caustic
