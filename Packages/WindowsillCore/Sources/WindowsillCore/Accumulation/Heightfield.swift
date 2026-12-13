@@ -53,12 +53,19 @@ public struct Heightfield: Codable, Equatable, Sendable {
             let profile = Self.profile(x: x, width: w, dock: dock)
             baseline[i] = profile.baseline
             capacity[i] = maxVisibleHeight * profile.capacity
-            shelter[i] = profile.shelter
+            shelter[i] = profile.shelter * Self.catchment(x: x)
             heights[i] = min(heights[i], capacity[i])
         }
     }
 
     typealias Profile = (baseline: Float, capacity: Float, shelter: Float)
+
+    /// How readily snow collects at `x`, 0.7…1.3. Real drifts aren't even: little eddies catch more
+    /// in some places than others, so over minutes the pile grows hummocks instead of a flat band.
+    /// Fixed per screen position, so the shape stays put rather than shimmering.
+    static func catchment(x: Float) -> Float {
+        1 + 0.14 * sin(x / 47 + 0.7) + 0.09 * sin(x / 19.3 + 2.1) + 0.05 * sin(x / 8.3 + 4.4)
+    }
 
     /// The pile's shape around the Dock: (baseline, capacity 0…1, shelter 0…1) at `x`.
     static func profile(x: Float, width: Float, dock: DockPlacement) -> Profile {
@@ -149,10 +156,11 @@ public struct Heightfield: Codable, Equatable, Sendable {
         let phaseA = rng.nextFloat() * 6.283
         let phaseB = rng.nextFloat() * 6.283
         for i in 0..<count {
-            // Soft, low-frequency undulation: a drift, not grass.
+            // Rolling hummocks with smaller lumps on top: a drift, not a tube and not grass.
             let x = Float(i) * columnWidth
-            let undulation = 0.08 * sin(x / 90 + phaseA) + 0.04 * sin(x / 37 + phaseB)
-            heights[i] = min(capacity[i], capacity[i] * fraction * (0.92 + undulation))
+            let undulation =
+                0.12 * sin(x / 83 + phaseA) + 0.08 * sin(x / 31 + phaseB) + 0.04 * sin(x / 12.7 + phaseA * 2)
+            heights[i] = min(capacity[i], capacity[i] * fraction * (0.88 + undulation))
         }
         relax(iterations: 60)
     }

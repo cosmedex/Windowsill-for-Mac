@@ -107,6 +107,8 @@ public enum EffectKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case sun
     case fog
     case lightning
+    case raindrops
+    case frost
 
     public var id: String { rawValue }
     public var displayName: String {
@@ -117,6 +119,8 @@ public enum EffectKind: String, CaseIterable, Codable, Sendable, Identifiable {
         case .sun: "Sunlight"
         case .fog: "Fog"
         case .lightning: "Lightning flashes"
+        case .raindrops: "Raindrops on the glass"
+        case .frost: "Frost on freezing days"
         }
     }
 

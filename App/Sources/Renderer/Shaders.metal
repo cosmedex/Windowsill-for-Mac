@@ -9,15 +9,15 @@ struct ParticleInstance {
     float2 size;       // across, along
     float2 direction;  // of travel, never zero
     float alpha;
-    float kind;        // 0 disc, 1 streak
+    float kind;        // 0 disc (snow, splash), 1 streak (rain), 2 raindrop on the glass
     float softness;
-    float padding;
+    float seed;        // per-flake random 0…2π, for an irregular outline
 };
 
 struct PileVertex {
     float2 position;
-    float v;
-    float alpha;
+    float v;           // height above the snow's base, points
+    float depth;       // snow depth in this column, points
 };
 
 struct FrameUniforms {
@@ -47,6 +47,10 @@ struct EffectUniforms {
     float cloudDarkness;
     float wind;
     float stars;
+    float frost;
+    float beams;       // sunbeam strength
+    float padding0;
+    float padding1;
 };
 
 static float2 toClip(float2 points, float2 viewport) {
@@ -87,6 +91,7 @@ struct ParticleOut {
     float alpha;
     float kind;
     float softness;
+    float seed;
 };
 
 vertex ParticleOut particle_vertex(uint vid [[vertex_id]],
@@ -106,6 +111,7 @@ vertex ParticleOut particle_vertex(uint vid [[vertex_id]],
     out.alpha = p.alpha;
     out.kind = p.kind;
     out.softness = p.softness;
+    out.seed = p.seed;
     return out;
 }
 
@@ -114,12 +120,33 @@ fragment float4 particle_fragment(ParticleOut in [[stage_in]],
     float a;
     float3 color;
     if (in.kind < 0.5) {
-        // Snow: a soft disc. A faint darker rim keeps flakes readable on light wallpapers.
-        float r = length(in.uv);
+        // Snow: a soft, slightly irregular clump (real flakes are aggregates, not discs). A faint
+        // darker rim keeps flakes readable on light wallpapers.
+        float angle = atan2(in.uv.y, in.uv.x);
+        float outline = 1.0 - 0.12 * (0.5 + 0.5 * sin(3.0 * angle + in.seed))
+                            - 0.07 * (0.5 + 0.5 * sin(5.0 * angle + in.seed * 1.7));
+        float r = length(in.uv) / outline;
         float core = 1.0 - smoothstep(1.0 - max(in.softness, 0.05), 1.0, r);
         float rim = smoothstep(0.55, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r));
         a = core * in.alpha;
-        color = mix(u.snowTint.rgb, u.snowTint.rgb * 0.6, rim * 0.45);
+        color = mix(u.snowTint.rgb, u.snowTint.rgb * 0.6, rim * 0.45) * (0.94 + 0.06 * (1.0 - r));
+    } else if (in.kind > 1.5) {
+        // A raindrop on the glass: a small lens. It can't refract the desktop (that would need screen
+        // capture), so it suggests one: a dark meniscus at the edge, a faint body, a bright caustic
+        // along the bottom and a crisp highlight at the top left.
+        float angle = atan2(in.uv.y, in.uv.x);
+        float outline = 1.0 - 0.06 * (0.5 + 0.5 * sin(2.0 * angle + in.seed));
+        float r = length(in.uv) / outline;
+        float body = 1.0 - smoothstep(0.86, 1.0, r);
+        if (body <= 0.0) { return float4(0.0); }
+        float rim = smoothstep(0.55, 0.95, r) * body;
+        float caustic = smoothstep(0.25, 0.9, in.uv.y) * (1.0 - smoothstep(0.7, 0.98, r)) * 0.55;
+        float highlight = 1.0 - smoothstep(0.0, 0.32, length(in.uv - float2(0.34, -0.4)));
+        float light = mix(0.45, 1.0, u.daylight);
+        // Premultiplied: the meniscus darkens (alpha, no colour), the light adds colour.
+        float3 add = u.rainTint.rgb * (caustic * 0.5 + highlight * 0.95) * light + u.rainTint.rgb * 0.06 * body;
+        float darken = rim * 0.22 + body * 0.05;
+        return float4(add * in.alpha, saturate(darken + max(caustic * 0.3, highlight * 0.8)) * in.alpha);
     } else {
         // Rain: a thin streak, brightest at the head, fading along its motion blur.
         float across = 1.0 - smoothstep(0.15, 1.0, abs(in.uv.x));
@@ -136,7 +163,7 @@ struct PileOut {
     float4 position [[position]];
     float2 points;
     float v;
-    float alpha;
+    float depth;
 };
 
 vertex PileOut pile_vertex(uint vid [[vertex_id]],
@@ -147,22 +174,49 @@ vertex PileOut pile_vertex(uint vid [[vertex_id]],
     out.position = float4(toClip(pv.position, u.viewportSize), 0, 1);
     out.points = pv.position;
     out.v = pv.v;
-    out.alpha = pv.alpha;
+    out.depth = pv.depth;
     return out;
+}
+
+// The snow's surface at screen x: the heightfield's depth plus lumps. Lumps are fixed to the screen
+// (no time), so the drift keeps its shape, and they scale with depth, so a dusting stays a dusting.
+static float snowCrest(float x, float depth) {
+    float grown = saturate(depth / 10.0);
+    float hummocks = (fbm(float2(x / 52.0, 3.7)) - 0.5) * 0.36 * depth;
+    float clumps = (valueNoise(float2(x / 13.0, 9.1)) - 0.5) * 2.8 * grown;
+    float crumbs = (valueNoise(float2(x / 4.3, 1.3)) - 0.5) * 1.1 * grown;
+    return max(depth + hummocks + clumps + crumbs, 0.0);
 }
 
 fragment float4 pile_fragment(PileOut in [[stage_in]],
                               constant FrameUniforms &u [[buffer(1)]]) {
-    // Soft, feathered top edge.
-    float edge = 1.0 - smoothstep(0.82, 1.0, in.v);
-    // Subtle shading: cooler and a touch darker toward the base, bright at the crest.
-    float shade = mix(0.84, 1.0, pow(saturate(in.v), 0.6));
-    // A faint rim just under the crest so the silhouette reads on light wallpapers.
-    float rim = smoothstep(0.7, 0.86, in.v) * (1.0 - smoothstep(0.86, 0.98, in.v));
-    float grain = (hash21(floor(in.points * 0.5)) - 0.5) * 0.03;
-    float3 color = u.snowTint.rgb * (shade + grain) * float3(0.95, 0.97, 1.0) * (1.0 - 0.1 * rim);
-    float a = edge * in.alpha * 0.92;
-    return float4(color * a, a);
+    float x = in.points.x;
+    float crest = snowCrest(x, in.depth);
+    float below = crest - in.v;                       // points under the surface (< 0 above it)
+    float coverage = smoothstep(-0.6, 0.7, below);    // soft but defined edge, like powder
+    if (coverage <= 0.0) { return float4(0.0); }
+
+    // Light from the upper left: faces of lumps turned toward it are brighter, the others cooler.
+    float slope = (snowCrest(x + 1.5, in.depth) - snowCrest(x - 1.5, in.depth)) / 3.0;
+    float facing = clamp(slope * 0.9, -1.0, 1.0);
+    float skin = 1.0 - smoothstep(0.0, 5.0, below);  // the few points just under the surface
+    float height01 = saturate(in.v / max(crest, 1.0));
+    float clumpy = fbm(float2(x / 9.0, in.v / 5.0)) - 0.5;
+    float light = 0.78 + 0.15 * height01 + 0.10 * skin * facing + 0.07 * clumpy + 0.04 * skin;
+
+    // Snow in shade is blue (it reflects the sky); in light it's a warm white.
+    float3 shade = mix(float3(0.78, 0.85, 0.99), float3(1.0, 0.995, 0.975), saturate((light - 0.72) / 0.3));
+    // A faint line just under the crest keeps the silhouette readable on light wallpapers.
+    float rim = smoothstep(0.4, 1.2, below) * (1.0 - smoothstep(1.2, 2.6, below));
+    float3 color = u.snowTint.rgb * light * shade * (1.0 - 0.07 * rim);
+
+    // A few ice crystals catch the light near the surface.
+    float2 cell = floor(float2(x, in.v) / 2.5);
+    float glint = step(0.993, hash21(cell)) * skin * (0.55 + 0.45 * sin(u.time * 1.6 + hash21(cell + 5.3) * 40.0));
+    color += glint * 0.35 * mix(0.4, 1.0, u.daylight);
+
+    float a = coverage * saturate(in.depth / 1.5) * 0.94;
+    return float4(min(color, float3(1.0)) * a, a);
 }
 
 // MARK: - Full-screen light: sun glow, fog, moon, lightning
@@ -195,6 +249,18 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         // little alpha), so a warm glow over a dark wallpaper reads as sunlight, not brown haze.
         color += u.sunColor.rgb * glow;
         alpha += glow * 0.12;
+
+        // Sunbeams: soft shafts fanning out from the sun, turning very slowly, as if through haze.
+        if (u.beams > 0.001) {
+            float2 toPixel = p - u.sunCenter;
+            float angle = atan2(toPixel.y, toPixel.x);
+            float shafts = fbm(float2(angle * 7.0 + u.time * 0.004, u.time * 0.006)) ;
+            shafts = smoothstep(0.42, 0.85, shafts);
+            float fall = exp(-d * 1.15) * (1.0 - exp(-d * 6.0));   // not inside the core, fading outward
+            float beam = shafts * fall * u.beams;
+            color += u.sunColor.rgb * beam;
+            alpha += beam * 0.1;
+        }
     }
 
     // Night sky: a deep-blue glow along the top and faint, slowly twinkling stars.
@@ -226,11 +292,16 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         float t = u.time;
         float2 q = float2(p.x / 560.0 + t * (0.004 + 0.01 * u.wind), p.y / 240.0);
         float n = fbm(q) * 0.65 + fbm(q * 2.1 + float2(t * 0.003, 0.0)) * 0.35;
-        float c = smoothstep(0.38, 0.78, n * 0.75 + band * 0.45) * band * u.clouds * 0.34 * u.light;
+        float density = smoothstep(0.38, 0.78, n * 0.75 + band * 0.45);
+        float c = density * band * u.clouds * 0.34 * u.light;
         c = min(c, 0.6);
         float3 pale = float3(0.88, 0.90, 0.94);
         float3 dark = float3(0.30, 0.33, 0.40);
         float3 cloudColor = mix(pale, dark, u.cloudDarkness) * mix(0.55, 1.0, u.daylight);
+        // Volume: thick cores are darker, thin edges catch the light (and the sun's colour when it's low).
+        float thin = 1.0 - smoothstep(0.2, 0.9, density);
+        cloudColor *= mix(0.86, 1.08, thin);
+        cloudColor += u.sunColor.rgb * thin * saturate(u.sunIntensity * 2.5) * 0.25;
         color = color * (1.0 - c) + cloudColor * c;
         alpha = alpha * (1.0 - c) + c;
     }
@@ -265,6 +336,29 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
             float halo = exp(-(r - 1.0) * 3.5) * 0.04 * u.moonVisible;
             color += float3(0.85, 0.88, 0.95) * halo;
             alpha += halo;
+        }
+    }
+
+    // Frost on the pane: feathery crystals creeping in from the corners and, more thinly, the edges.
+    // Fixed to the screen (no time), so it costs a single still frame.
+    if (u.frost > 0.001) {
+        float2 size = u.viewportSize;
+        float edge = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
+        float2 nearest = float2(p.x < size.x * 0.5 ? 0.0 : size.x, p.y < size.y * 0.5 ? 0.0 : size.y);
+        float corner = length(p - nearest);
+        float reach = (70.0 + 150.0 * u.frost) * min(u.light, 1.3);
+        float distanceIn = min(corner * 0.55, edge * 1.8);
+        if (distanceIn < reach + 80.0) {
+            float ragged = (fbm(p / 34.0) - 0.5) * 110.0 + (valueNoise(p / 7.0) - 0.5) * 18.0;
+            float mask = 1.0 - smoothstep(reach * 0.35, reach, distanceIn + ragged);
+            // Fern-like crystal lines: sharp ridges of noise, at two scales.
+            float ridgeA = 1.0 - abs(valueNoise(p / 11.0) * 2.0 - 1.0);
+            float ridgeB = 1.0 - abs(valueNoise(p / 4.5 + 7.0) * 2.0 - 1.0);
+            float crystal = pow(ridgeA, 7.0) * 0.7 + pow(ridgeB, 9.0) * 0.5;
+            float a = mask * (0.06 + 0.3 * crystal) * min(u.frost, 1.0);
+            float3 frostColor = mix(float3(0.70, 0.78, 0.92), float3(0.90, 0.95, 1.0), u.daylight);
+            color = color * (1.0 - a) + frostColor * a;
+            alpha = alpha * (1.0 - a) + a;
         }
     }
 

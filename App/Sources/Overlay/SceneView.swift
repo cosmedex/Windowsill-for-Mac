@@ -247,7 +247,7 @@ final class SceneView: NSView {
             return .full
         }
         let pileChanging = simulation.heightfield.maxHeight > 0.05 && (config.meltRate > 0.002 || config.accumulates)
-        if config.fog > 0.001 || config.clouds > 0.001 || config.stars > 0.001 || pileChanging {
+        if config.fog > 0.001 || config.clouds > 0.001 || config.stars > 0.001 || config.sun > 0.001 || pileChanging {
             return .gentle
         }
         return .rest
@@ -269,8 +269,10 @@ final class SceneView: NSView {
             simulation.heightfield.maxHeight > 0.05 || simulation.caps.contains { $0.heights.contains { $0 > 0.05 } }
         let hasLight =
             config.sun > 0.001 || config.fog > 0.001 || config.moon > 0.001 || config.stars > 0.001
-            || config.clouds > 0.001 || flash > 0
-        let falling = showsParticles && (config.snow > 0.001 || config.rain > 0.001 || config.storm > 0.001)
+            || config.clouds > 0.001 || config.frost > 0.001 || flash > 0
+        let falling =
+            showsParticles
+            && (config.snow > 0.001 || config.rain > 0.001 || config.storm > 0.001 || config.droplets > 0.001)
         stats.particles = particles
         stats.pileHeight = simulation.heightfield.maxHeight
         if particles == 0 && !hasPile && !hasLight && !falling { return false }

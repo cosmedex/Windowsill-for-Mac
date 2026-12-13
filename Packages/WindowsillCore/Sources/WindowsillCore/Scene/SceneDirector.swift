@@ -41,7 +41,8 @@ public struct SceneDirector: Sendable {
             (a.gustiness, b.gustiness), (a.sun, b.sun), (a.sunHeight, b.sunHeight), (a.sunWarmth, b.sunWarmth),
             (a.fog, b.fog), (a.storm, b.storm), (a.moon, b.moon), (a.daylight, b.daylight),
             (a.sunProgress, b.sunProgress), (a.stars, b.stars), (a.clouds, b.clouds),
-            (a.cloudDarkness, b.cloudDarkness), (a.moonPhase, b.moonPhase),
+            (a.cloudDarkness, b.cloudDarkness), (a.moonPhase, b.moonPhase), (a.droplets, b.droplets),
+            (a.frost, b.frost),
         ]
         return a.accumulates == b.accumulates && abs(a.meltRate - b.meltRate) < 0.0005
             && abs(a.temperatureCelsius - b.temperatureCelsius) < 0.5 && values.allSatisfy { abs($0.0 - $0.1) < 0.01 }
@@ -113,7 +114,8 @@ public struct SceneDirector: Sendable {
             longitude: snapshot.coordinate.longitude, isDay: snapshot.isDay, cloudCover: snapshot.cloudCover,
             clearSky: snapshot.condition == .clear || snapshot.condition == .partlyCloudy, sunrise: snapshot.sunrise,
             sunset: snapshot.sunset)
-        applyClouds(to: &config)
+        applyClouds(to: &config, cloudCover: snapshot.cloudCover)
+        applyGlass(to: &config)
         applyAccumulation(to: &config)
         config = apply(effects: effects, to: config)
 
@@ -125,6 +127,7 @@ public struct SceneDirector: Sendable {
             config.fog *= freshness
             config.clouds *= freshness
             config.wind *= freshness
+            config.droplets *= freshness
             config.accumulates = config.accumulates && freshness > 0.5
         }
         return config
@@ -184,7 +187,8 @@ public struct SceneDirector: Sendable {
             config.moon = 1
             config.stars = 1
         }
-        applyClouds(to: &config)
+        applyClouds(to: &config, cloudCover: clearSky ? 0 : 90)
+        applyGlass(to: &config)
         applyAccumulation(to: &config)
         return apply(effects: effects, to: config)
     }
@@ -238,13 +242,27 @@ public struct SceneDirector: Sendable {
         }
     }
 
-    /// A faint band of cloud along the top while it rains or snows: pale for snow, dark for storms.
-    static func applyClouds(to config: inout SceneConfig) {
+    /// A band of cloud along the top: while it rains or snows (pale for snow, dark for storms), and
+    /// on dry days in proportion to the real cloud cover, so an overcast sky looks overcast.
+    static func applyClouds(to config: inout SceneConfig, cloudCover: Double = 0) {
         let precipitation = max(config.snow, config.rain)
-        guard precipitation > 0.01 else { return }
+        guard precipitation > 0.01 else {
+            let cover = Float(min(max(cloudCover, 0), 100) / 100)
+            guard cover > 0.3 else { return }
+            config.clouds = 0.2 + 0.45 * (cover - 0.3) / 0.7
+            config.cloudDarkness = 0.12 + 0.18 * cover
+            return
+        }
         config.clouds = min(1, 0.45 + 0.5 * precipitation + 0.2 * config.storm)
         let rainShare = config.rain / max(config.rain + config.snow, 0.001)
         config.cloudDarkness = min(1, 0.2 + 0.45 * rainShare * (0.4 + 0.6 * config.rainWeight) + 0.4 * config.storm)
+    }
+
+    /// The window pane: raindrops bead on it while it rains; frost feathers in from the corners when
+    /// it's below freezing.
+    static func applyGlass(to config: inout SceneConfig) {
+        config.droplets = config.rain > 0.05 ? min(1, 0.3 + 0.7 * config.rain) : 0
+        config.frost = min(max((0.5 - config.temperatureCelsius) / 7, 0), 1)
     }
 
     static func applyAccumulation(to config: inout SceneConfig) {
@@ -270,6 +288,8 @@ public struct SceneDirector: Sendable {
         if !effects.fog { config.fog = 0 }
         if !effects.snow && !effects.rain { config.clouds = 0 }
         if !effects.lightning { config.storm = 0 }
+        if !effects.raindrops || !effects.rain { config.droplets = 0 }
+        if !effects.frost { config.frost = 0 }
         return config
     }
 }

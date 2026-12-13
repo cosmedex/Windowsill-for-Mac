@@ -148,6 +148,7 @@ final class MetalSceneRenderer: SceneRenderer {
         effects.cloudDarkness = config.cloudDarkness
         effects.wind = config.wind
         effects.stars = config.stars
+        effects.frost = config.frost
 
         if config.sun > 0.001 {
             // Morning bottom-left, noon top-centre, evening bottom-right; higher when the sun is higher.
@@ -163,6 +164,8 @@ final class MetalSceneRenderer: SceneRenderer {
             let color = midday + (low - midday) * config.sunWarmth
             effects.sunColor = SIMD4(color, 1)
             effects.sunIntensity = min(config.sun * 0.18 * frame.lightIntensity, 0.36)
+            // Shafts show best when the sun is low and the air hazy; never at full midday glare.
+            effects.beams = min(config.sun * (0.05 + 0.07 * config.sunWarmth) * frame.lightIntensity, 0.14)
         }
 
         if config.moon > 0.001 {

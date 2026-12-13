@@ -42,13 +42,17 @@ public struct SceneConfig: Equatable, Sendable {
     public var accumulates: Bool
     /// How fast the pile sinks, points per second.
     public var meltRate: Float
+    /// Raindrops beading and running on the "glass", 0…1.
+    public var droplets: Float
+    /// Frost feathering in from the screen's corners on freezing days, 0…1.
+    public var frost: Float
 
     public init(
         snow: Float = 0, rain: Float = 0, rainWeight: Float = 0.5, wind: Float = 0, gustiness: Float = 0.2,
         temperatureCelsius: Float = 10, daylight: Float = 1, sun: Float = 0, sunProgress: Float = 0.5,
         sunHeight: Float = 0.5, sunWarmth: Float = 0, fog: Float = 0, storm: Float = 0, moon: Float = 0,
         moonPhase: Float = 0.5, stars: Float = 0, clouds: Float = 0, cloudDarkness: Float = 0.3,
-        accumulates: Bool = false, meltRate: Float = 0
+        accumulates: Bool = false, meltRate: Float = 0, droplets: Float = 0, frost: Float = 0
     ) {
         self.snow = snow
         self.rain = rain
@@ -70,6 +74,8 @@ public struct SceneConfig: Equatable, Sendable {
         self.cloudDarkness = cloudDarkness
         self.accumulates = accumulates
         self.meltRate = meltRate
+        self.droplets = droplets
+        self.frost = frost
     }
 
     /// Nothing happening: what the scene fades toward when data goes stale.
@@ -89,7 +95,8 @@ public struct SceneConfig: Equatable, Sendable {
             storm: mix(a.storm, b.storm), moon: mix(a.moon, b.moon), moonPhase: b.moonPhase,
             stars: mix(a.stars, b.stars), clouds: mix(a.clouds, b.clouds),
             cloudDarkness: mix(a.cloudDarkness, b.cloudDarkness),
-            accumulates: t < 0.5 ? a.accumulates : b.accumulates, meltRate: mix(a.meltRate, b.meltRate))
+            accumulates: t < 0.5 ? a.accumulates : b.accumulates, meltRate: mix(a.meltRate, b.meltRate),
+            droplets: mix(a.droplets, b.droplets), frost: mix(a.frost, b.frost))
     }
 }
 
@@ -101,10 +108,12 @@ public struct EffectToggles: Equatable, Sendable {
     public var sun: Bool
     public var fog: Bool
     public var lightning: Bool
+    public var raindrops: Bool
+    public var frost: Bool
 
     public init(
         snow: Bool = true, rain: Bool = true, accumulation: Bool = true, sun: Bool = true, fog: Bool = true,
-        lightning: Bool = true
+        lightning: Bool = true, raindrops: Bool = true, frost: Bool = true
     ) {
         self.snow = snow
         self.rain = rain
@@ -112,6 +121,8 @@ public struct EffectToggles: Equatable, Sendable {
         self.sun = sun
         self.fog = fog
         self.lightning = lightning
+        self.raindrops = raindrops
+        self.frost = frost
     }
 
     public static let all = EffectToggles()

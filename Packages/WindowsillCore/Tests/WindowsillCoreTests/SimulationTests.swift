@@ -86,7 +86,7 @@ struct SimulationTests {
         sim.setCapSurfaces([WindowCap(id: 1, minX: 200, maxX: 700, top: 300)])
         for _ in 0..<(60 * 60) { sim.step(dt: 1.0 / 60, config: config) }
         var vertices = [PileVertex](
-            repeating: PileVertex(position: .zero, v: 0, alpha: 0), count: sim.pileVertexCapacity)
+            repeating: PileVertex(position: .zero, v: 0, depth: 0), count: sim.pileVertexCapacity)
         let written = vertices.withUnsafeMutableBufferPointer { sim.writePileVertices(into: $0) }
         #expect(written > 0)
         #expect(written <= sim.pileVertexCapacity)

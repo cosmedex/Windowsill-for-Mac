@@ -57,9 +57,14 @@ struct EffectUniforms {
     var cloudDarkness: Float = 0
     var wind: Float = 0
     var stars: Float = 0
+    var frost: Float = 0
+    var beams: Float = 0
+    var padding0: Float = 0
+    var padding1: Float = 0
 
     var isEmpty: Bool {
         fog < 0.001 && sunIntensity < 0.001 && moonVisible < 0.001 && flash <= 0 && clouds < 0.001 && stars < 0.001
+            && frost < 0.001
     }
 }
 
@@ -77,7 +82,7 @@ final class RenderResources {
     init?() {
         // The Swift structs must lay out exactly like their Metal twins in Shaders.metal.
         assert(MemoryLayout<FrameUniforms>.stride == 48, "FrameUniforms no longer matches Shaders.metal")
-        assert(MemoryLayout<EffectUniforms>.stride == 96, "EffectUniforms no longer matches Shaders.metal")
+        assert(MemoryLayout<EffectUniforms>.stride == 112, "EffectUniforms no longer matches Shaders.metal")
         guard
             let device = MTLCreateSystemDefaultDevice(),
             let queue = device.makeCommandQueue(),

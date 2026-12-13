@@ -14,7 +14,8 @@ public struct ParticleInstance: Equatable, Sendable {
     public var kind: Float
     /// Edge softness of a disc, 0…1.
     public var softness: Float
-    public var padding: Float = 0
+    /// A per-particle random number, 0…2π: gives each snowflake its own irregular outline.
+    public var seed: Float = 0
 
     public init(
         position: SIMD2<Float>, size: SIMD2<Float>, direction: SIMD2<Float>, alpha: Float, kind: Float,
@@ -30,16 +31,20 @@ public struct ParticleInstance: Equatable, Sendable {
 }
 
 /// One vertex of settled snow (the Dock pile and window caps). Matches `PileVertex` in Shaders.metal.
+///
+/// Each column is a quad taller than the snow it holds; the fragment shader carves the lumpy surface
+/// out of it, so the silhouette has detail far finer than the heightfield's columns.
 public struct PileVertex: Equatable, Sendable {
     public var position: SIMD2<Float>
-    /// 0 at the base of the snow, 1 at its (feathered) top.
+    /// Height above the snow's base at this vertex, in points (0 at the base).
     public var v: Float
-    public var alpha: Float
+    /// Depth of the snow in this column, in points.
+    public var depth: Float
 
-    public init(position: SIMD2<Float>, v: Float, alpha: Float) {
+    public init(position: SIMD2<Float>, v: Float, depth: Float) {
         self.position = position
         self.v = v
-        self.alpha = alpha
+        self.depth = depth
     }
 }
 
@@ -131,6 +136,10 @@ public struct WeatherSimulation: Sendable {
     private var snow: [Particle]
     private var rain: [Particle]
     private var splashes: [Particle]
+    /// Raindrops on the glass. Reuses `Particle`: `life` is age, `frequency` how long it sits,
+    /// `depth` its remaining wetness (fades as it evaporates), `phase` its shape seed.
+    private var beads: [Particle]
+    private var beadSpawnCredit: Float = 0
     private var rng: SplitMix64
     private var snowSpawnCredit: Float = 0
     private var rainSpawnCredit: Float = 0
@@ -147,6 +156,7 @@ public struct WeatherSimulation: Sendable {
         snow = Array(repeating: Particle(), count: budget.snow)
         rain = Array(repeating: Particle(), count: budget.rain)
         splashes = Array(repeating: Particle(), count: budget.splashes)
+        beads = Array(repeating: Particle(), count: budget.beads)
         heightfield = Heightfield(width: geometry.width)
         heightfield.configure(dock: geometry.dock, screenWidth: geometry.width, maxVisibleHeight: maxPileHeight)
     }
@@ -154,8 +164,9 @@ public struct WeatherSimulation: Sendable {
     public var activeSnowCount: Int { snow.reduce(0) { $0 + ($1.active ? 1 : 0) } }
     public var activeRainCount: Int { rain.reduce(0) { $0 + ($1.active ? 1 : 0) } }
     public var activeParticleCount: Int {
-        activeSnowCount + activeRainCount + splashes.reduce(0) { $0 + ($1.active ? 1 : 0) }
+        activeSnowCount + activeRainCount + splashes.reduce(0) { $0 + ($1.active ? 1 : 0) } + activeBeadCount
     }
+    public var activeBeadCount: Int { beads.reduce(0) { $0 + ($1.active ? 1 : 0) } }
     public var instanceCapacity: Int { budget.total }
 
     /// Updates screen size or Dock position, keeping settled snow where it still fits.
@@ -175,6 +186,7 @@ public struct WeatherSimulation: Sendable {
     public mutating func clearPile() {
         heightfield.clear()
         caps.removeAll()
+        for i in beads.indices { beads[i].active = false }
     }
 
     /// Replaces the windows snow can settle on (Overlay mode). Caps for windows that haven't moved
@@ -202,12 +214,76 @@ public struct WeatherSimulation: Sendable {
         stepSnow(dt: dt, config: config, wind: wind)
         stepRain(dt: dt, config: config, wind: wind)
         stepSplashes(dt: dt)
+        stepBeads(dt: dt, config: config)
 
         if !config.accumulates {
             heightfield.melt(dt: dt, pointsPerSecond: config.meltRate)
             for i in caps.indices { caps[i].melt(dt: dt, pointsPerSecond: config.meltRate * 1.5) }
         }
         heightfield.relax()
+    }
+
+    // MARK: Raindrops on the glass
+
+    /// Drops land on the pane, sit, and either dry or—once heavy enough—run down it, leaving a few
+    /// tiny drops behind. When the rain stops they dry over about half a minute.
+    private mutating func stepBeads(dt: Float, config: SceneConfig) {
+        guard !beads.isEmpty else { return }
+        let height = geometry.height
+        let raining = config.droplets > 0.02
+        // Fill the pool in roughly 20 s of steady rain, faster in a downpour.
+        beadSpawnCredit += raining ? Float(beads.count) * config.droplets / 20 * dt : 0
+        beadSpawnCredit = min(beadSpawnCredit, 3)
+        for i in beads.indices {
+            var b = beads[i]
+            if !b.active {
+                if beadSpawnCredit >= 1 {
+                    spawnBead(&b, size: rng.nextFloat(in: 2.2...7.5) * (rng.nextFloat() < 0.12 ? 1.5 : 1))
+                    beadSpawnCredit -= 1
+                    beads[i] = b
+                }
+                continue
+            }
+            b.life += dt
+            if b.vy > 0 {
+                // Running: gravity against surface tension, with a slight meander.
+                b.vy = min(b.vy + 90 * dt, 40 + 16 * b.size)
+                b.y += b.vy * dt
+                b.x += sin(b.life * 2.7 + b.phase) * 9 * dt
+                b.size = max(b.size - 0.25 * dt, 2)
+                if rng.nextFloat() < dt * 5, let slot = beads.firstIndex(where: { !$0.active }) {
+                    var trail = Particle()
+                    spawnBead(&trail, size: b.size * rng.nextFloat(in: 0.25...0.4))
+                    trail.x = b.x + rng.nextFloat(in: -1...1)
+                    trail.y = b.y - b.size * 0.9
+                    trail.life = 0.4
+                    beads[slot] = trail
+                }
+                if b.y > height + b.size * 2 { b.active = false }
+            } else if b.life > b.frequency {
+                if b.size > 6.2 && rng.nextFloat() < 0.55 {
+                    b.vy = 6
+                } else {
+                    b.frequency = .infinity  // stays until it dries
+                }
+            }
+            // Drying: slowly while it rains (only the small ones), quickly once it stops.
+            let drying: Float = raining ? (b.life > 14 ? 1 / 25 : 0) : 1 / 18
+            b.depth -= drying * dt
+            if b.depth <= 0 { b.active = false }
+            beads[i] = b
+        }
+    }
+
+    private mutating func spawnBead(_ b: inout Particle, size: Float) {
+        b = Particle()
+        b.active = true
+        b.size = size
+        b.x = rng.nextFloat(in: 0...geometry.width)
+        b.y = rng.nextFloat(in: 0...(geometry.height * 0.92))
+        b.depth = 1
+        b.phase = rng.nextFloat() * 6.283
+        b.frequency = rng.nextFloat(in: 2.5...16)
     }
 
     /// Smooth, non-repeating wind variation from incommensurate sines.
@@ -241,7 +317,9 @@ public struct WeatherSimulation: Sendable {
             }
             var p = snow[i]
             let depthScale = 0.35 + 0.65 * p.depth
-            let fall = (16 + 42 * p.depth) * (0.9 + 0.2 * config.snow)
+            // Flakes flutter: their fall speed breathes a little as they tumble.
+            let flutter = 1 + 0.18 * sin(Float(time) * p.frequency * 1.7 + p.phase * 2.3)
+            let fall = (16 + 42 * p.depth) * (0.9 + 0.2 * config.snow) * flutter
             let sway = sin(Float(time) * p.frequency + p.phase) * (5 + 12 * p.depth)
             let targetVX = wind * 70 * depthScale + sway
             p.vx += (targetVX - p.vx) * min(1, dt * 1.4)
@@ -257,12 +335,12 @@ public struct WeatherSimulation: Sendable {
             if !finished && p.depth > 0.55 && p.x >= 0 && p.x <= width {
                 if let capIndex = capHit(x: p.x, previousY: previousY, y: p.y) {
                     if config.accumulates {
-                        caps[capIndex].deposit(atX: p.x, amount: p.size * Self.depositPerFlakeSize * 2)
+                        caps[capIndex].deposit(atX: p.x, amount: min(p.size, 6.5) * Self.depositPerFlakeSize * 2)
                     }
                     finished = true
                 } else if p.y >= height - heightfield.surface(atX: p.x) {
                     if config.accumulates {
-                        heightfield.deposit(atX: p.x, amount: p.size * Self.depositPerFlakeSize)
+                        heightfield.deposit(atX: p.x, amount: min(p.size, 6.5) * Self.depositPerFlakeSize)
                     }
                     finished = true
                 }
@@ -285,7 +363,10 @@ public struct WeatherSimulation: Sendable {
         // Depth skews toward the background: most flakes are small and far, a few large and near.
         let r = rng.nextFloat()
         p.depth = r * r
-        p.size = 1.4 + 4.4 * p.depth + rng.nextFloat() * 0.8
+        // Sizes vary a lot in real snowfall: mostly fine grains, now and then a big, soft aggregate
+        // drifting close past the "glass".
+        let clump: Float = rng.nextFloat() < 0.06 ? rng.nextFloat(in: 1.4...2.2) : 1
+        p.size = (1.1 + 4.2 * p.depth + rng.nextFloat() * 1.1) * (p.depth > 0.5 ? clump : 1)
         p.x = rng.nextFloat(in: -margin...(width + margin))
         p.y = aboveTop ? -p.size - rng.nextFloat() * 30 : rng.nextFloat() * geometry.height
         p.vx = 0
@@ -398,9 +479,14 @@ public struct WeatherSimulation: Sendable {
         var n = 0
         for p in snow where p.active {
             guard n < buffer.count else { return n }
-            buffer[n] = ParticleInstance(
+            // The biggest, nearest flakes sit outside the focus: softer and a little fainter, like bokeh.
+            let nearBlur = min(max((p.size - 6.5) / 4, 0), 1)
+            var flake = ParticleInstance(
                 position: SIMD2(p.x, p.y), size: SIMD2(p.size, p.size), direction: SIMD2(0, 1),
-                alpha: (0.32 + 0.6 * p.depth) * intensity, kind: 0, softness: 0.25 + 0.55 * (1 - p.depth))
+                alpha: (0.32 + 0.6 * p.depth) * (1 - 0.35 * nearBlur) * intensity, kind: 0,
+                softness: min(0.25 + 0.55 * (1 - p.depth) + 0.45 * nearBlur, 0.95))
+            flake.seed = p.phase
+            buffer[n] = flake
             n += 1
         }
         for p in rain where p.active {
@@ -419,6 +505,18 @@ public struct WeatherSimulation: Sendable {
                 alpha: min(1, p.life * 4) * 0.45 * intensity, kind: 0, softness: 0.3)
             n += 1
         }
+        for b in beads where b.active {
+            guard n < buffer.count else { return n }
+            // A running drop stretches along its path.
+            let stretch: Float = b.vy > 0 ? 1.3 : 1
+            var bead = ParticleInstance(
+                position: SIMD2(b.x, b.y), size: SIMD2(b.size, b.size * stretch), direction: SIMD2(0, 1),
+                alpha: min(1, b.life / 0.3) * min(1, b.depth * 3) * min(1, 0.55 + 0.45 * intensity), kind: 2,
+                softness: 0)
+            bead.seed = b.phase
+            buffer[n] = bead
+            n += 1
+        }
         return n
     }
 
@@ -431,16 +529,17 @@ public struct WeatherSimulation: Sendable {
     public func writePileVertices(into buffer: UnsafeMutableBufferPointer<PileVertex>) -> Int {
         var n = 0
         let height = geometry.height
-        let feather: Float = 1.5
+        // Head room above the snow for lumps the shader adds on top of the heightfield.
+        func headroom(_ h: Float) -> Float { 3 + h * 0.3 }
 
         func quad(x0: Float, base0: Float, h0: Float, x1: Float, base1: Float, h1: Float) {
             guard n + 6 <= buffer.count, h0 > 0.05 || h1 > 0.05 else { return }
-            let a0 = min(1, h0 / 1.5)
-            let a1 = min(1, h1 / 1.5)
-            let bottomLeft = PileVertex(position: SIMD2(x0, base0), v: 0, alpha: a0)
-            let topLeft = PileVertex(position: SIMD2(x0, base0 - h0 - feather), v: 1, alpha: a0)
-            let bottomRight = PileVertex(position: SIMD2(x1, base1), v: 0, alpha: a1)
-            let topRight = PileVertex(position: SIMD2(x1, base1 - h1 - feather), v: 1, alpha: a1)
+            let top0 = h0 + headroom(h0)
+            let top1 = h1 + headroom(h1)
+            let bottomLeft = PileVertex(position: SIMD2(x0, base0), v: 0, depth: h0)
+            let topLeft = PileVertex(position: SIMD2(x0, base0 - top0), v: top0, depth: h0)
+            let bottomRight = PileVertex(position: SIMD2(x1, base1), v: 0, depth: h1)
+            let topRight = PileVertex(position: SIMD2(x1, base1 - top1), v: top1, depth: h1)
             buffer[n] = bottomLeft
             buffer[n + 1] = topLeft
             buffer[n + 2] = bottomRight

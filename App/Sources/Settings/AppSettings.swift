@@ -55,7 +55,8 @@ final class AppSettings {
     var effectToggles: EffectToggles {
         EffectToggles(
             snow: isEffectEnabled(.snow), rain: isEffectEnabled(.rain), accumulation: isEffectEnabled(.accumulation),
-            sun: isEffectEnabled(.sun), fog: isEffectEnabled(.fog), lightning: isEffectEnabled(.lightning))
+            sun: isEffectEnabled(.sun), fog: isEffectEnabled(.fog), lightning: isEffectEnabled(.lightning),
+            raindrops: isEffectEnabled(.raindrops), frost: isEffectEnabled(.frost))
     }
 
     /// Whether a location has been chosen at all.
