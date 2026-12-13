@@ -98,9 +98,9 @@ def sky():
     """Pale aqua overhead warming to peach at the horizon. A deeper teal at the top keeps the
     shape defined on light backgrounds; the pale aqua band keeps blue and peach from meeting in
     grey or violet."""
-    return gradient([(0.00, (44, 116, 164)), (0.12, (52, 126, 172)), (0.32, (96, 164, 198)),
-                     (0.42, (146, 198, 216)), (0.5, (230, 232, 222)), (0.555, (255, 222, 184)),
-                     (0.62, (255, 200, 150)), (0.72, (255, 188, 140)), (1.0, (255, 200, 160))])
+    return gradient([(0.00, (30, 122, 236)), (0.14, (46, 146, 246)), (0.30, (98, 184, 252)),
+                     (0.42, (162, 216, 253)), (0.5, (236, 242, 240)), (0.545, (255, 222, 150)),
+                     (0.6, (255, 184, 86)), (0.7, (255, 170, 80)), (1.0, (255, 196, 120))])
 
 
 def sun(art):
@@ -112,8 +112,8 @@ def sun(art):
         c = np.asarray(colour, np.float32) * a[..., None]
         return 255 - (255 - base) * (255 - c) / 255
 
-    art = screen(art, (255, 160, 96), np.clip(1 - d / k(440), 0, 1) ** 2.0 * 0.42)
-    art = screen(art, (255, 178, 104), np.clip(1 - d / k(200), 0, 1) ** 2.0 * 0.36)
+    art = screen(art, (255, 176, 90), np.clip(1 - d / k(480), 0, 1) ** 2.0 * 0.5)
+    art = screen(art, (255, 236, 190), np.clip(1 - d / k(170), 0, 1) ** 2.2 * 0.6)
     disc = np.clip((sr - d) / k(1.6) + 0.5, 0, 1)
     limb = np.clip(d / sr, 0, 1) ** 8  # a faintly warmer limb, as a low sun has
     colour = np.stack([np.full_like(d, 255), 252 - 10 * limb, 242 - 26 * limb], -1)
@@ -214,14 +214,14 @@ def scene():
     g = lambda x: 666 + 5 * math.sin(x / 70 + 1.0)
     top = np.array([g(x) for x in UX], np.float32)
     art = drift(art, top, lumps_along(g, 60, 990, (60, 110), 0.12, seed=21, sink=0.6),
-                shadow=(226, 206, 204), sky_lit=(255, 238, 226), sun_lit=(255, 228, 200), seed=21, lip=8,
-                haze=((255, 224, 198), 0.32))
+                shadow=(236, 220, 214), sky_lit=(255, 246, 236), sun_lit=(255, 236, 200), seed=21, lip=8,
+                haze=((255, 232, 196), 0.3))
 
     # Middle drift: rises toward the right and buries the bottom of the sun.
     g = lambda x: 716 - 30 * min(max((x - 100) / 824, 0), 1)
     top = np.array([g(x) for x in UX], np.float32)
     art = drift(art, top, lumps_along(g, 40, 1000, (24, 64), 0.3, seed=33, step=(0.45, 0.9)),
-                shadow=(124, 158, 210), sky_lit=(240, 246, 253), sun_lit=(255, 214, 170), seed=33,
+                shadow=(160, 194, 244), sky_lit=(250, 252, 255), sun_lit=(255, 224, 168), seed=33,
                 lip=16, undercut=0.3, sun_reach=240, ripple=4, deep=(14, 110, 0.6))
 
     # Front drift, the hero: a bold swell high on the left, lumps along its crest, an overhanging
@@ -229,12 +229,12 @@ def scene():
     g = lambda x: 852 - 166 * math.exp(-((x - 230) / 280) ** 2) + 8 * min(max((x - 600) / 324, 0), 1)
     top = np.array([g(x) for x in UX], np.float32)
     art = drift(art, top, lumps_along(g, 30, 1010, (26, 90), 0.34, seed=47, step=(0.4, 0.85)),
-                shadow=(90, 128, 196), sky_lit=(242, 247, 253), sun_lit=(255, 216, 172), seed=47,
+                shadow=(128, 170, 238), sky_lit=(252, 253, 255), sun_lit=(255, 226, 170), seed=47,
                 lip=30, undercut=lambda x: 0.25 + 0.85 * np.exp(-((x - 250) / 190) ** 2),
                 sun_reach=360, ripple=14)
 
     # A firmer bottom edge: the snow at the very bottom sits in the drift's own shade.
-    art = over(art, (98, 134, 192), smoothstep(800, 924, YY / K) ** 1.5 * 0.42)
+    art = over(art, (120, 162, 232), smoothstep(800, 924, YY / K) ** 1.5 * 0.3)
     return art
 
 
@@ -273,7 +273,17 @@ def glass(art, mask_arr):
         inward = th + math.pi + rng.uniform(-0.25, 0.25)
         frond(rx, ry, inward, length, 1.2, 2)
     ferns = np.array(ferns.filter(ImageFilter.GaussianBlur(k(0.5)))).astype(np.float32) / 255
-    art = over(art, (246, 251, 254), ferns * 0.26 * mask_arr)
+    art = over(art, (246, 251, 254), ferns * 0.2 * mask_arr)
+
+    # Liquid-glass edge: a bright specular rim along the top, fading around the sides, and a soft
+    # gloss falling from the top, the way macOS 26 lights its icons.
+    m_img = Image.fromarray((mask_arr * 255).astype(np.uint8))
+    inner = np.array(m_img.filter(ImageFilter.GaussianBlur(k(5)))).astype(np.float32) / 255
+    rim = np.clip(mask_arr - inner, 0, 1) * 2.2
+    top_weight = np.clip(1.25 - YY / (S * 0.55), 0.15, 1)
+    art = over(art, (255, 255, 255), rim * top_weight * 0.75)
+    gloss = np.exp(-(((XX - S * 0.5) / (S * 0.42)) ** 2 + ((YY - k(120)) / k(230)) ** 2)) * 0.14
+    art = over(art, (255, 255, 255), gloss * mask_arr)
     return art
 
 
