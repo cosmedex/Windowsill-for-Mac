@@ -73,14 +73,6 @@ def value_noise(cells_x, cells_y, seed):
     return np.clip(np.array(grid.resize((S, S), Image.BICUBIC)), 0, 1)
 
 
-def noise_1d(n_cells, seed):
-    """Smooth 1D noise in [-1, 1] across the canvas width."""
-    rng = np.random.default_rng(seed)
-    pts = rng.uniform(-1, 1, n_cells + 3)
-    xs = np.linspace(0, n_cells, S)
-    return np.interp(xs, np.arange(n_cells + 3), pts).astype(np.float32)
-
-
 def _box(a, r, axis):
     c = np.cumsum(np.pad(a, [(r + 1, r) if i == axis else (0, 0) for i in range(a.ndim)], mode="edge"),
                   axis=axis, dtype=np.float64)
@@ -126,13 +118,6 @@ def sun(art):
     limb = np.clip(d / sr, 0, 1) ** 8  # a faintly warmer limb, as a low sun has
     colour = np.stack([np.full_like(d, 255), 252 - 10 * limb, 242 - 26 * limb], -1)
     return art * (1 - disc[..., None]) + colour * disc[..., None]
-
-
-def blur_1d(y, r):
-    rr = max(int(k(r)), 1)
-    kern = np.exp(-np.linspace(-3, 3, rr * 6 + 1) ** 2)
-    kern /= kern.sum()
-    return np.convolve(np.pad(y, rr * 3, mode="edge"), kern, mode="valid")
 
 
 def _unit(v):
