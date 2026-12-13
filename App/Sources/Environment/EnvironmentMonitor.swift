@@ -19,6 +19,9 @@ final class EnvironmentMonitor: NSObject {
     private(set) var global = EnvironmentState()
     private(set) var windowsByDisplay: [CGDirectDisplayID: DisplayWindows] = [:]
     var onChange: (() -> Void)?
+    /// Overlay mode needs exact window frames (for snow on window tops); Desktop mode only needs
+    /// how much of the desktop is covered, so frame-only changes don't wake anything there.
+    var tracksWindowFrames = false
     /// Called when the Mac wakes from sleep (to refresh the weather).
     var onWake: (() -> Void)?
 
@@ -95,7 +98,10 @@ final class EnvironmentMonitor: NSObject {
     // MARK: - Notifications
 
     @objc private func screensDidSleep() { update { $0.displayAsleep = true } }
-    @objc private func screensDidWake() { readSessionState() }
+    @objc private func screensDidWake() {
+        readSessionState()
+        onWake?()
+    }
 
     @objc private func systemDidWake() {
         readSessionState()
@@ -143,6 +149,8 @@ final class EnvironmentMonitor: NSObject {
             @unknown default: .nominal
             }
         let onBattery = Self.isOnBattery()
+        let wasLowPower = global.lowPowerMode
+        defer { if wasLowPower && !global.lowPowerMode { onWake?() } }
         update {
             $0.lowPowerMode = process.isLowPowerModeEnabled
             $0.thermal = thermal
@@ -173,13 +181,16 @@ final class EnvironmentMonitor: NSObject {
 
     private func readWindows() {
         readSessionState()
+        // While nothing can draw for reasons windows don't affect, don't walk the window list.
+        if global.userPaused || global.screenLocked || global.displayAsleep || global.lowPowerMode { return }
         let next = Self.windowsByDisplay()
         let changed =
             next.count != windowsByDisplay.count
             || next.contains { id, value in
                 guard let old = windowsByDisplay[id] else { return true }
                 return abs(old.visibleFraction - value.visibleFraction) > 0.01
-                    || old.frontmostIsFullScreen != value.frontmostIsFullScreen || old.frames != value.frames
+                    || old.frontmostIsFullScreen != value.frontmostIsFullScreen
+                    || (tracksWindowFrames && old.frames != value.frames)
             }
         windowsByDisplay = next
         if changed { onChange?() }

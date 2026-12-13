@@ -27,18 +27,24 @@ public struct SceneDirector: Sendable {
 
     /// Starts blending toward `target` from wherever the scene is now. Ignores no-op updates so a
     /// refresh with the same weather doesn't restart a transition.
-    public mutating func setTarget(_ target: SceneConfig, at date: Date, duration: TimeInterval) {
-        guard !Self.isClose(target, transition.to) else { return }
+    /// - Returns: Whether the target changed (a no-op refresh returns false).
+    @discardableResult
+    public mutating func setTarget(_ target: SceneConfig, at date: Date, duration: TimeInterval) -> Bool {
+        guard !Self.isClose(target, transition.to) else { return false }
         transition = SceneTransition(from: current(at: date), to: target, start: date, duration: duration)
+        return true
     }
 
     static func isClose(_ a: SceneConfig, _ b: SceneConfig) -> Bool {
         let values: [(Float, Float)] = [
-            (a.snow, b.snow), (a.rain, b.rain), (a.wind, b.wind), (a.sun, b.sun), (a.fog, b.fog),
-            (a.storm, b.storm), (a.moon, b.moon), (a.daylight, b.daylight), (a.sunProgress, b.sunProgress),
-            (a.stars, b.stars), (a.clouds, b.clouds),
+            (a.snow, b.snow), (a.rain, b.rain), (a.rainWeight, b.rainWeight), (a.wind, b.wind),
+            (a.gustiness, b.gustiness), (a.sun, b.sun), (a.sunHeight, b.sunHeight), (a.sunWarmth, b.sunWarmth),
+            (a.fog, b.fog), (a.storm, b.storm), (a.moon, b.moon), (a.daylight, b.daylight),
+            (a.sunProgress, b.sunProgress), (a.stars, b.stars), (a.clouds, b.clouds),
+            (a.cloudDarkness, b.cloudDarkness), (a.moonPhase, b.moonPhase),
         ]
-        return a.accumulates == b.accumulates && values.allSatisfy { abs($0.0 - $0.1) < 0.01 }
+        return a.accumulates == b.accumulates && abs(a.meltRate - b.meltRate) < 0.0005
+            && abs(a.temperatureCelsius - b.temperatureCelsius) < 0.5 && values.allSatisfy { abs($0.0 - $0.1) < 0.01 }
     }
 
     // MARK: - Weather → scene

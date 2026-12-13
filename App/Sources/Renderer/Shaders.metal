@@ -220,7 +220,7 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
     }
 
     // A faint band of cloud along the top while it rains or snows, drifting with the wind.
-    if (u.clouds > 0.001 && p.y < u.viewportSize.y * 0.4) {
+    if (u.clouds > 0.001 && p.y < u.viewportSize.y * 0.34) {
         float fromTop = p.y / u.viewportSize.y;
         float band = 1.0 - smoothstep(0.0, 0.34, fromTop);
         float t = u.time;

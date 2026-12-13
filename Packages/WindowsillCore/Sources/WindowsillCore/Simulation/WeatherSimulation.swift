@@ -67,6 +67,7 @@ public struct WindowCap: Equatable, Sendable {
 
     public static let columnWidth: Float = 4
     public static let maxHeight: Float = 5
+    static let depositWeights: [Float] = [0.25, 0.5, 0.25]
 
     public init(id: Int, minX: Float, maxX: Float, top: Float) {
         self.id = id
@@ -84,7 +85,7 @@ public struct WindowCap: Equatable, Sendable {
 
     mutating func deposit(atX x: Float, amount: Float) {
         let centre = Int(((x - minX) / Self.columnWidth).rounded())
-        for (offset, weight) in zip(-1...1, [Float(0.25), 0.5, 0.25]) {
+        for (offset, weight) in zip(-1...1, Self.depositWeights) {
             let i = centre + offset
             guard i >= 0, i < heights.count else { continue }
             // Caps stay thinner near a window's corners, where snow would slide off.

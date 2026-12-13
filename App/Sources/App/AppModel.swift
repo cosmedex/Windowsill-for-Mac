@@ -43,7 +43,7 @@ final class AppModel {
         let overlay = OverlayController(settings: settings, environment: environment, host: self)
         self.overlay = overlay
 
-        settings.onChange = { [weak self] in self?.settingsChanged() }
+        settings.onChange = { [weak self] key in self?.settingsChanged(key) }
         environment.onChange = { [weak self] in self?.overlay?.refreshPolicies() }
         environment.onWake = { [weak self] in
             guard let self else { return }
@@ -85,10 +85,21 @@ final class AppModel {
         overlay?.savePiles()
     }
 
-    private func settingsChanged() {
-        environment.setUserPaused(isPaused)
-        overlay?.rebuild()
-        if settings.forcedWeather != lastForcedWeather {
+    private func settingsChanged(_ key: AppSettings.Key) {
+        switch key {
+        case .layerMode, .intensity, .disabledDisplayIDs:
+            // Windows themselves change: levels, particle budgets, which displays exist.
+            overlay?.rebuild()
+        case .hidesFromScreenCapture, .showsDebugOverlay, .batteryFrameRate, .lowPowerBehavior:
+            overlay?.applySettings()
+        case .pausedUntil:
+            environment.setUserPaused(isPaused)
+        case .lastAutomaticCoordinate, .temperatureUnit, .showsTemperature, .hasCompletedWelcome:
+            return  // nothing on screen depends on these beyond the menu, which observes them itself
+        case .locationMode, .place, .forcedWeather, .disabledEffects:
+            break
+        }
+        if key == .forcedWeather, settings.forcedWeather != lastForcedWeather {
             let backToLive = settings.forcedWeather == nil
             lastForcedWeather = settings.forcedWeather
             // Back to Live: make sure the live weather is current, not whatever was last fetched.
@@ -130,6 +141,7 @@ final class AppModel {
     func choose(place: Place) {
         settings.place = place
         settings.locationMode = .manual
+        settings.lastAutomaticCoordinate = nil
         weather.refreshNow()
     }
 
@@ -139,9 +151,13 @@ final class AppModel {
 
     private func locationStatusChanged(_ status: LocationService.Status) {
         locationStatus = status
-        if status == .denied && settings.locationMode == .automatic {
-            // Fall back gracefully: city search instead of automatic location.
-            settings.locationMode = .manual
+        if status == .denied {
+            // Permission withdrawn: forget the last automatic location too.
+            settings.lastAutomaticCoordinate = nil
+            if settings.locationMode == .automatic {
+                // Fall back gracefully: city search instead of automatic location.
+                settings.locationMode = .manual
+            }
         }
         if status == .authorized { weather.refreshNow() }
     }
@@ -182,8 +198,9 @@ final class AppModel {
             case .weather: SceneDirector.liveTransition
             case .immediate: 0
             }
-        director.setTarget(target, at: now, duration: duration)
-        overlay?.wakeAll()
+        let changed = director.setTarget(target, at: now, duration: duration)
+        // Idle displays only need waking when there's something new to show.
+        if changed || pace != .weather { overlay?.wakeAll() }
     }
 
     // MARK: - Menu bar
@@ -338,6 +355,10 @@ extension AppModel: SceneHost {
         case .medium: 1
         case .full: 1.6
         }
+    }
+
+    func isSceneChanging(at date: Date) -> Bool {
+        !director.transition.isFinished(at: date)
     }
 
     var debugCondition: String {

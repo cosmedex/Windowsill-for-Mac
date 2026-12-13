@@ -36,7 +36,10 @@ final class DebugOverlayView: NSView {
     private func drawPanel() {
         let policyText: String =
             switch stats.policy {
-            case .running(let fps): stats.idle ? "idle (nothing to draw)" : "running, cap \(fps) fps"
+            case .running(let fps):
+                stats.idle
+                    ? (stats.cadence == .rest ? "resting (nothing moving)" : "idle (nothing to draw)")
+                    : "running, cap \(stats.cadence == .gentle ? min(fps, SceneCadence.gentleRate) : fps) fps"
             case .still: "still"
             case .paused: "paused"
             }

@@ -32,12 +32,20 @@ struct OpenMeteoClient: Sendable {
         return try OpenMeteo.places(from: try await get(url))
     }
 
+    /// Streams the body and stops as soon as it passes the cap, so an oversized or endless
+    /// response can't fill memory (checking after `data(from:)` would buffer all of it first).
     private func get(_ url: URL) async throws -> Data {
-        let (data, response) = try await Self.session.data(from: url)
+        let (bytes, response) = try await Self.session.bytes(from: url)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw Failure.badStatus(http.statusCode)
         }
-        guard data.count <= Self.maximumResponseBytes else { throw Failure.tooLarge }
+        guard response.expectedContentLength <= Int64(Self.maximumResponseBytes) else { throw Failure.tooLarge }
+        var data = Data()
+        data.reserveCapacity(max(Int(response.expectedContentLength), 16 * 1024))
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > Self.maximumResponseBytes { throw Failure.tooLarge }
+        }
         return data
     }
 }

@@ -8,8 +8,8 @@ import WindowsillCore
 @Observable
 final class AppSettings {
     @ObservationIgnored private let defaults: UserDefaults
-    /// Called after any setting changes.
-    @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    /// Called after a setting actually changes, with which one.
+    @ObservationIgnored var onChange: (@MainActor (Key) -> Void)?
 
     var locationMode: LocationMode { didSet { store(locationMode.rawValue, .locationMode) } }
     /// The city chosen in search (manual location).
@@ -137,7 +137,7 @@ final class AppSettings {
 
     // MARK: - Persistence
 
-    private enum Key: String {
+    enum Key: String {
         case locationMode = "location.mode"
         case place = "location.place"
         case lastAutomaticCoordinate = "location.lastAutomatic"
@@ -157,12 +157,16 @@ final class AppSettings {
     }
 
     private func store(_ value: Any?, _ key: Key) {
+        let old = defaults.object(forKey: key.rawValue)
         if let value {
+            // Writing the same value again changes nothing: don't wake the rest of the app for it.
+            if let old, (old as AnyObject).isEqual(value) { return }
             defaults.set(value, forKey: key.rawValue)
         } else {
+            if old == nil { return }
             defaults.removeObject(forKey: key.rawValue)
         }
-        onChange?()
+        onChange?(key)
     }
 
     private func storeCodable<T: Encodable>(_ value: T?, _ key: Key) {

@@ -13,6 +13,21 @@ protocol SceneHost: AnyObject {
     var lightIntensity: Float { get }
     /// "Snow (chosen by you)", "Rain", … for the debug overlay.
     var debugCondition: String { get }
+    /// Whether the scene is mid-transition (and so needs frames even if nothing is falling).
+    func isSceneChanging(at date: Date) -> Bool
+}
+
+/// How often a scene needs a new frame. Most of the energy is spent here: a scene of slow light
+/// (fog drifting, stars twinkling) doesn't need 60 frames a second, and a still one needs none.
+enum SceneCadence: Equatable {
+    /// Particles, lightning or a transition: the policy's full rate.
+    case full
+    /// Only slow change (fog, cloud, stars, a melting drift): about 12 fps.
+    case gentle
+    /// Nothing moves (a settled drift, the sun or moon): draw once and stop until something changes.
+    case rest
+
+    static let gentleRate = 12
 }
 
 /// Live numbers for the debug overlay.
@@ -22,6 +37,7 @@ struct SceneStats {
     var pileHeight: Float = 0
     var policy: RenderPolicy = .paused
     var idle = false
+    var cadence: SceneCadence = .full
 }
 
 /// One display's weather: a CAMetalLayer driven by a display link, with the simulation that feeds it.
@@ -96,8 +112,9 @@ final class SceneView: NSView {
 
     private func updateDrawableSize() {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        metalLayer.contentsScale = scale
-        metalLayer.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        if metalLayer.contentsScale != scale { metalLayer.contentsScale = scale }
+        if metalLayer.drawableSize != size { metalLayer.drawableSize = size }
     }
 
     /// Replaces the simulation (new display size or intensity tier), keeping the settled snow.
@@ -134,10 +151,19 @@ final class SceneView: NSView {
         wake()
     }
 
-    /// Restarts drawing after an idle stretch (the scene's target changed).
+    /// The scene's target changed: redraw a still scene, or restart a running one that went idle.
+    /// Paused displays stay untouched (no needless drawable on a locked or sleeping screen).
     func wake() {
-        stats.idle = false
-        applyPolicy()
+        switch policy {
+        case .running:
+            guard stats.idle else { return }
+            stats.idle = false
+            applyPolicy()
+        case .still:
+            if !drawFrame(showsParticles: false) { renderer?.clear(metalLayer) }
+        case .paused:
+            break
+        }
     }
 
     // MARK: - Policy
@@ -161,7 +187,7 @@ final class SceneView: NSView {
         let rate = Float(fps)
         let range = CAFrameRateRange(minimum: min(rate, 30) / 2, maximum: rate, preferred: rate)
         if let link {
-            link.preferredFrameRateRange = range
+            if !link.preferredFrameRateRange.isEqual(to: range) { link.preferredFrameRateRange = range }
             return
         }
         // A fresh link each time drawing resumes: a paused link can come back stale after the
@@ -185,18 +211,48 @@ final class SceneView: NSView {
         lastTimestamp = now
 
         guard let host else { return }
-        let config = host.sceneConfig(at: Date())
+        let date = Date()
+        let config = host.sceneConfig(at: date)
         simulation.step(dt: Float(dt), config: config)
         let drew = drawFrame(showsParticles: true, config: config)
+        countFrame(now: now)
 
-        // Nothing to show and nothing changing: stop until the scene's target changes.
-        if !drew {
+        // Nothing to show at all: clear and stop until the scene's target changes.
+        guard drew else {
             stats.idle = true
             stopLink()
             renderer?.clear(metalLayer)
+            return
         }
-        countFrame(now: now)
+        let cadence = requiredCadence(for: config, at: date)
+        stats.cadence = cadence
+        guard case .running(let fps) = policy else { return }
+        switch cadence {
+        case .full: startLink(fps: fps)
+        case .gentle: startLink(fps: min(fps, SceneCadence.gentleRate))
+        case .rest:
+            // The frame just drawn stays on screen; nothing needs redrawing until a wake.
+            stats.idle = true
+            stopLink()
+        }
     }
+
+    private func requiredCadence(for config: SceneConfig, at date: Date) -> SceneCadence {
+        if simulation.activeParticleCount > 0 || config.snow > 0.001 || config.rain > 0.001 || config.storm > 0.001
+            || host?.isSceneChanging(at: date) == true
+        {
+            return .full
+        }
+        let pileChanging = simulation.heightfield.maxHeight > 0.05 && (config.meltRate > 0.002 || config.accumulates)
+        if config.fog > 0.001 || config.clouds > 0.001 || config.stars > 0.001 || pileChanging {
+            return .gentle
+        }
+        return .rest
+    }
+
+    /// Shader time from when the app started, wrapping only after ~11.5 days (a wrap makes slow
+    /// drift jump; rarely enough is fine, every 2¾ hours was not).
+    private static let epoch = CACurrentMediaTime()
 
     /// Draws one frame. Returns false when there was nothing to draw at all.
     @discardableResult
@@ -218,7 +274,7 @@ final class SceneView: NSView {
 
         let frame = FrameParameters(
             config: config, showsParticles: showsParticles, flash: flash,
-            time: Float(time.truncatingRemainder(dividingBy: 10_000)),
+            time: Float((time - Self.epoch).truncatingRemainder(dividingBy: 1_000_000)),
             particleOpacity: host.particleOpacity, lightIntensity: host.lightIntensity)
         renderer.render(simulation: simulation, frame: frame, to: metalLayer)
         return true
@@ -238,8 +294,4 @@ final class SceneView: NSView {
         }
     }
 
-    /// Redraws the still scene (Reduce Motion / Low Power) after the weather changes.
-    func refreshStill() {
-        if case .still = policy, !drawFrame(showsParticles: false) { renderer?.clear(metalLayer) }
-    }
 }

@@ -75,6 +75,9 @@ final class RenderResources {
     static let pixelFormat: MTLPixelFormat = .bgra8Unorm
 
     init?() {
+        // The Swift structs must lay out exactly like their Metal twins in Shaders.metal.
+        assert(MemoryLayout<FrameUniforms>.stride == 48, "FrameUniforms no longer matches Shaders.metal")
+        assert(MemoryLayout<EffectUniforms>.stride == 96, "EffectUniforms no longer matches Shaders.metal")
         guard
             let device = MTLCreateSystemDefaultDevice(),
             let queue = device.makeCommandQueue(),

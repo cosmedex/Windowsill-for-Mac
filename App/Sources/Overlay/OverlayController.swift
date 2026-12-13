@@ -20,6 +20,8 @@ final class OverlayController: NSObject {
     private var scenes: [String: DisplayScene] = [:]
     private var refreshTimer: Timer?
     private var refreshTicks = 0
+    /// Window frames last turned into snow caps, per display, so caps are rebuilt only on change.
+    private var capFrames: [CGDirectDisplayID: [WindowFrame]] = [:]
     private var cpu = CPUUsage()
     private var savedPiles: [String: StateStore.SavedPile] = StateStore.loadPiles()
 
@@ -29,9 +31,6 @@ final class OverlayController: NSObject {
         self.host = host
         super.init()
     }
-
-    /// Whether Metal is available. Without it nothing can be drawn.
-    var canRender: Bool { resources != nil }
 
     func start() {
         NotificationCenter.default.addObserver(
@@ -93,8 +92,9 @@ final class OverlayController: NSObject {
         let view = SceneView(
             frame: NSRect(origin: .zero, size: screen.frame.size), resources: resources, simulation: simulation)
         view.host = host
+        // A drift from a long time ago would pop in out of season: only restore recent snow.
         if let saved = savedPiles[uuid], saved.dockEdge == dock.edge.rawValue,
-            abs(saved.width - Float(screen.frame.width)) < 1
+            abs(saved.width - Float(screen.frame.width)) < 1, Date().timeIntervalSince(saved.savedAt) < 24 * 3600
         {
             view.restorePile(saved.heights)
         }
@@ -154,6 +154,7 @@ final class OverlayController: NSObject {
 
     /// Applies layer mode, intensity, privacy and debug settings to every window.
     func applySettings() {
+        environment.tracksWindowFrames = settings.layerMode == .overlay
         for (uuid, var scene) in scenes {
             let window = scene.window
             window.apply(layerMode: settings.layerMode)
@@ -184,12 +185,12 @@ final class OverlayController: NSObject {
             window.debugView.visibleFraction = state.visibleFraction
 
             // Snow settles on window tops only in Overlay mode.
-            if !desktopMode, let frames = environment.windowsByDisplay[scene.displayID]?.frames {
+            let frames = desktopMode ? [] : environment.windowsByDisplay[scene.displayID]?.frames ?? []
+            if capFrames[scene.displayID] != frames {
+                capFrames[scene.displayID] = frames
                 let size = window.frame.size
                 window.sceneView.setCapSurfaces(
                     WindowCapLayout.caps(windows: frames, screenWidth: size.width, screenHeight: size.height))
-            } else {
-                window.sceneView.setCapSurfaces([])
             }
         }
     }
@@ -200,10 +201,7 @@ final class OverlayController: NSObject {
 
     /// The scene's target changed: wake displays that went idle.
     func wakeAll() {
-        for scene in scenes.values {
-            scene.window.sceneView.wake()
-            scene.window.sceneView.refreshStill()
-        }
+        for scene in scenes.values { scene.window.sceneView.wake() }
     }
 
     func clearSettledSnow() {

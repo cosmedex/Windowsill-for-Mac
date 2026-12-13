@@ -16,6 +16,11 @@ final class WeatherService {
     private var loop: Task<Void, Never>?
     private var wakeUp: CheckedContinuation<Void, Never>?
     private var sleepID = 0
+    private var sleepTimer: Task<Void, Never>?
+    /// A refresh asked for while a fetch was in flight: fetch again right after it.
+    private var refreshRequested = false
+    /// Bumped on every refresh request, so a response for an outdated request is dropped.
+    private var generation = 0
 
     /// Where to fetch for, or nil if no location is available.
     var locate: @MainActor () async -> (RoundedCoordinate, String?)? = { nil }
@@ -31,6 +36,10 @@ final class WeatherService {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.fetchIfUseful()
+                if self.refreshRequested {
+                    self.refreshRequested = false
+                    continue
+                }
                 await self.sleep(seconds: self.schedule.nextDelay)
             }
         }
@@ -39,8 +48,15 @@ final class WeatherService {
     /// Fetches now (after a location change, waking up, or coming back online).
     func refreshNow() {
         schedule.recordSuccess()
-        wakeUp?.resume()
-        wakeUp = nil
+        generation += 1
+        if let pending = wakeUp {
+            wakeUp = nil
+            sleepTimer?.cancel()
+            pending.resume()
+        } else {
+            // A fetch is in flight (maybe for the old city): fetch again as soon as it finishes.
+            refreshRequested = true
+        }
     }
 
     private func fetchIfUseful() async {
@@ -50,8 +66,11 @@ final class WeatherService {
             return
         }
         let (coordinate, name) = located
+        let requestGeneration = generation
         do {
             let snapshot = try await client.forecast(for: coordinate, locationName: name)
+            // The location changed while this was in flight: its answer is for the wrong place.
+            guard requestGeneration == generation else { return }
             schedule.recordSuccess()
             StateStore.saveWeather(snapshot)
             onProblem(nil)
@@ -67,7 +86,7 @@ final class WeatherService {
         let id = sleepID
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             wakeUp = continuation
-            Task { [weak self] in
+            sleepTimer = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(seconds))
                 // A refresh may have woken this sleep early and a newer one begun: leave that alone.
                 guard let self, self.sleepID == id, let pending = self.wakeUp else { return }

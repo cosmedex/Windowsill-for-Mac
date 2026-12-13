@@ -22,7 +22,11 @@ enum StateStore {
     }
 
     static func load<T: Decodable>(_ type: T.Type, from name: String) -> T? {
-        guard let url = url(name), let data = try? Data(contentsOf: url), data.count < 2_000_000 else { return nil }
+        // Check the size before reading: a corrupt or tampered cache shouldn't be loaded whole.
+        guard let url = url(name),
+            let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int,
+            size < 2_000_000, let data = try? Data(contentsOf: url)
+        else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
 

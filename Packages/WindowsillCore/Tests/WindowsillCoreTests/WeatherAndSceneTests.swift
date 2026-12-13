@@ -390,3 +390,34 @@ struct SkyLookTests {
         #expect(storm.clouds > rain.clouds)
     }
 }
+
+@Suite("Scene targets")
+struct SceneTargetTests {
+    @Test func aThawIsNotANoOp() {
+        let start = Date(timeIntervalSince1970: 1_765_454_400)
+        var director = SceneDirector(now: start)
+        director.setTarget(SceneConfig(temperatureCelsius: -2, meltRate: 0.001), at: start, duration: 0)
+        // Same sky, but now it's warm and the drift should melt: that must start a transition.
+        let changed = director.setTarget(
+            SceneConfig(temperatureCelsius: 4, meltRate: 0.05), at: start.addingTimeInterval(60), duration: 45)
+        #expect(changed)
+        #expect(director.target.meltRate == 0.05)
+    }
+
+    @Test func anIdenticalRefreshIsANoOp() {
+        let start = Date(timeIntervalSince1970: 1_765_454_400)
+        var director = SceneDirector(now: start)
+        director.setTarget(SceneConfig(snow: 0.5), at: start, duration: 0)
+        #expect(director.setTarget(SceneConfig(snow: 0.5), at: start.addingTimeInterval(60), duration: 45) == false)
+    }
+}
+
+@Suite("Rounded coordinates when decoding")
+struct RoundedCoordinateDecodingTests {
+    @Test func decodingStillRounds() throws {
+        let json = #"{"latitude":59.913868,"longitude":10.752245}"#
+        let coordinate = try JSONDecoder().decode(RoundedCoordinate.self, from: Data(json.utf8))
+        #expect(coordinate.latitude == 59.91)
+        #expect(coordinate.longitude == 10.75)
+    }
+}

@@ -20,7 +20,8 @@ packages:
   # Direct build only: updates for the notarized DMG. The App Store updates the App Store build.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.10.1
+    # Pinned to the commit of tag 2.10.1, so a moved tag can't change what we build.
+    revision: ab7d71291238df6e0492143b120c9b696a35f603
 
 # Both app targets compile the same sources. They differ only through their xcconfig:
 # bundle settings, entitlements and the DIRECT compilation condition.

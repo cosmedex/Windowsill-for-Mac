@@ -14,6 +14,9 @@ public struct Heightfield: Codable, Equatable, Sendable {
     public private(set) var capacity: [Float]
     public private(set) var shelter: [Float]
 
+    /// How one landing spreads over neighbouring columns (allocated once, not per flake).
+    static let depositWeights: [Float] = [0.1, 0.2, 0.4, 0.2, 0.1]
+
     /// The steepest slope the pile holds, in points of height per point of width.
     public static let reposeSlope: Float = 0.35
 
@@ -102,8 +105,7 @@ public struct Heightfield: Codable, Equatable, Sendable {
     public mutating func deposit(atX x: Float, amount: Float) {
         guard amount > 0, x >= 0, x <= width else { return }
         let centre = Int((x / columnWidth).rounded())
-        let weights: [Float] = [0.1, 0.2, 0.4, 0.2, 0.1]
-        for (offset, weight) in zip(-2...2, weights) {
+        for (offset, weight) in zip(-2...2, Self.depositWeights) {
             let i = centre + offset
             guard i >= 0, i < count else { continue }
             heights[i] = min(heights[i] + amount * weight * shelter[i], capacity[i])

@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 
 # HTTPS only, modern TLS, fail on HTTP errors.
-fetch() { curl --proto '=https' --tlsv1.2 -fsSL "$@"; }
+fetch() { curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL "$@"; }
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
@@ -39,6 +39,7 @@ if [ $# -ge 1 ]; then
     *) fail "Give a .dmg or .zip" ;;
   esac
   say "Installing from $(basename "$SOURCE")"
+  printf '%s\n' "Note: a local file can't be checked against the release checksums. Only use builds from this repository's Releases or CI." >&2
 else
   say "Finding the latest Windowsill release…"
   RELEASE="$(fetch "https://api.github.com/repos/$REPO/releases/latest")" \
@@ -58,10 +59,19 @@ else
   say "Downloading $NAME…"
   fetch -o "$DMG" "$DMG_URL"
   fetch -o "$WORK/SHA256SUMS" "$SUMS_URL"
-  EXPECTED="$(grep " $NAME$" "$WORK/SHA256SUMS" | cut -d' ' -f1)"
+  EXPECTED="$(awk -v n="$NAME" '$2 == n || $2 == "*" n { print $1; exit }' "$WORK/SHA256SUMS")"
   ACTUAL="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
   [ -n "$EXPECTED" ] && [ "$EXPECTED" = "$ACTUAL" ] || fail "Checksum mismatch: not installing."
   say "Checksum verified."
+  # With the GitHub CLI installed, also check the build-provenance attestation: proof that this
+  # DMG was built by this repository's release workflow, not only uploaded next to its checksum.
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    if gh attestation verify "$DMG" -R "$REPO" >/dev/null 2>&1; then
+      say "Build provenance verified."
+    else
+      fail "Build provenance couldn't be verified: not installing."
+    fi
+  fi
 fi
 
 # Quit a running copy so it can be replaced.
@@ -78,9 +88,13 @@ codesign --verify --deep --strict "$MOUNT/Windowsill.app" 2>/dev/null || fail "W
 BUNDLE_ID="$(defaults read "$MOUNT/Windowsill.app/Contents/Info" CFBundleIdentifier 2>/dev/null || true)"
 [ "$BUNDLE_ID" = "io.github.cosmedex.windowsill" ] || fail "Unexpected app identity: $BUNDLE_ID"
 
+# Copy next to the destination first, then swap, so a failed copy never leaves no app at all.
+STAGE="$DEST.installing"
+rm -rf "$STAGE"
+ditto --noqtn "$MOUNT/Windowsill.app" "$STAGE" || { rm -rf "$STAGE"; fail "Couldn't copy Windowsill to /Applications."; }
+xattr -cr "$STAGE" 2>/dev/null || true
 rm -rf "$DEST"
-ditto --noqtn "$MOUNT/Windowsill.app" "$DEST"
-xattr -cr "$DEST" 2>/dev/null || true
+mv "$STAGE" "$DEST"
 
 say "Installed to $DEST. Starting Windowsill…"
 open "$DEST"

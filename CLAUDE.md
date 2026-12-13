@@ -183,6 +183,15 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
     Release builds drop `get-task-allow` (CI enforces it); network responses capped at 512 KB, TLS
     1.2+; Sparkle verifies before extracting; the installer requires checksums, a GitHub-release
     origin, a valid signature and the expected bundle ID; workflows default to read-only tokens.
+42. **Frame cadence follows change, not the display.** Full rate only while something moves
+    (particles, a blend, lightning); 12 fps for slow light (sun drift, twinkle, fog); otherwise one
+    still frame and the display link stops. Displays wake only when the scene target actually changes.
+43. **Settings changes are scoped:** each key re-applies only what it affects, and unchanged values
+    aren't written back. The window-coverage poll runs only when Desktop mode or window caps need it.
+44. **Stale work is dropped, not raced:** weather responses carry a generation number, location
+    requests a batch id; a saved drift older than 24 h isn't restored.
+45. **Releases carry build provenance** (GitHub attestations) and the installer verifies it when `gh`
+    is available. Signing keychains are created per step and deleted immediately.
 
 ## Open product questions
 

@@ -59,6 +59,15 @@ public struct RoundedCoordinate: Codable, Equatable, Hashable, Sendable {
         self.longitude = Self.round(min(max(longitude, -180), 180))
     }
 
+    /// Decoding goes through the rounding and clamping initializer too, so a cached or tampered
+    /// value can never carry more precision than ~1 km.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            latitude: try container.decode(Double.self, forKey: .latitude),
+            longitude: try container.decode(Double.self, forKey: .longitude))
+    }
+
     static func round(_ value: Double) -> Double {
         (value * 100).rounded() / 100
     }
