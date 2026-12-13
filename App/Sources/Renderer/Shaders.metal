@@ -190,9 +190,7 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         float d = length(p - u.sunCenter) / u.sunRadius;
         // A luminous core inside a wide, soft halo.
         float glow = (exp(-d * d * 7.0) * 0.55 + exp(-d * d * 1.8) * 0.45) * u.sunIntensity;
-        // Fade the faint tail to exactly zero. Otherwise its alpha rounds to 0 while its colour
-        // doesn't, macOS drops those pixels, and a hard circular edge appears far from the sun.
-        glow = max(glow - 0.012, 0.0) / (1.0 - 0.012);
+        glow = max(glow - 0.004, 0.0) / (1.0 - 0.004);
         // Light adds brightness rather than covering what's below: mostly additive (colour with
         // little alpha), so a warm glow over a dark wallpaper reads as sunlight, not brown haze.
         color += u.sunColor.rgb * glow;
@@ -275,8 +273,13 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         alpha = alpha * (1.0 - u.flash) + u.flash;
     }
 
-    // Dither: soft gradients over large areas otherwise show 8-bit banding contours.
-    float dither = (hash21(p + fract(u.time) * 61.0) - 0.5) / 255.0;
-    color = max(color + dither, 0.0);
+    float strongest = max(color.r, max(color.g, color.b));
+    if (strongest > 1.0 / 255.0) {
+        // Dither: soft gradients over large areas otherwise show 8-bit banding contours.
+        color = max(color + (hash21(p + fract(u.time) * 61.0) - 0.5) / 255.0, 0.0);
+        // Additive light has far more colour than alpha. Where alpha would round to 0, macOS drops
+        // the pixel and its colour with it, leaving a hard edge; keep alpha at least one step.
+        alpha = max(alpha, 1.0 / 255.0);
+    }
     return float4(color, saturate(alpha));
 }
