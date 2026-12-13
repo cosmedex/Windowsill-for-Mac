@@ -187,7 +187,10 @@ final class SceneView: NSView {
         let rate = Float(fps)
         let range = CAFrameRateRange(minimum: min(rate, 30) / 2, maximum: rate, preferred: rate)
         if let link {
-            if !link.preferredFrameRateRange.isEqual(to: range) { link.preferredFrameRateRange = range }
+            let current = link.preferredFrameRateRange
+            if current.maximum != range.maximum || current.minimum != range.minimum {
+                link.preferredFrameRateRange = range
+            }
             return
         }
         // A fresh link each time drawing resumes: a paused link can come back stale after the
