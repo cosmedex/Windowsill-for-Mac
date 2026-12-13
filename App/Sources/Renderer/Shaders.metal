@@ -272,5 +272,8 @@ fragment float4 effects_fragment(EffectsOut in [[stage_in]],
         alpha = alpha * (1.0 - u.flash) + u.flash;
     }
 
+    // Dither: soft gradients over large areas otherwise show 8-bit banding contours.
+    float dither = (hash21(p + fract(u.time) * 61.0) - 0.5) / 255.0;
+    color = max(color + dither, 0.0);
     return float4(color, saturate(alpha));
 }

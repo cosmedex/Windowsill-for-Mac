@@ -17,11 +17,22 @@ def lerp(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
-def sky():
+DUSK = {
+    "sky": [(0.0, (18, 26, 56)), (0.34, (46, 62, 112)), (0.5, (120, 112, 160)), (0.6, (226, 168, 152)),
+            (1.0, (236, 196, 172))],
+    "ridges": [(104, 102, 146), (72, 74, 118), (44, 48, 86), (24, 28, 56)],
+    "mist": (226, 214, 226),
+}
+DAY = {
+    "sky": [(0.0, (96, 146, 206)), (0.45, (150, 190, 228)), (0.62, (214, 230, 240)), (1.0, (236, 240, 242))],
+    "ridges": [(150, 176, 204), (112, 142, 178), (78, 106, 146), (50, 72, 108)],
+    "mist": (236, 242, 248),
+}
+
+
+def sky(stops):
     img = Image.new("RGB", (W, H))
     d = ImageDraw.Draw(img)
-    stops = [(0.0, (18, 26, 56)), (0.34, (46, 62, 112)), (0.5, (120, 112, 160)), (0.6, (226, 168, 152)),
-             (1.0, (236, 196, 172))]
     for y in range(H):
         t = y / (H - 1)
         for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
@@ -46,32 +57,35 @@ def ridge(rng, base, amplitude, roughness, colour, blur, seed_phase):
     return layer
 
 
-def mist(y, height, alpha):
-    layer = Image.new("RGBA", (W, H), (226, 214, 226, 0))
-    ImageDraw.Draw(layer).rectangle((0, y, W, y + height), fill=(226, 214, 226, alpha))
+def mist(y, height, alpha, colour):
+    layer = Image.new("RGBA", (W, H), colour + (0,))
+    ImageDraw.Draw(layer).rectangle((0, y, W, y + height), fill=colour + (alpha,))
     return layer.filter(ImageFilter.GaussianBlur(height // 2))
 
 
-def main():
+def render(palette):
     rng = random.Random(3)
-    img = sky()
+    img = sky(palette["sky"])
     # No stars here: the ones in screenshots should be Windowsill's own.
     # Mountains, far to near: lighter and hazier in the distance (atmospheric perspective).
-    layers = [
-        (H * 0.66, 170, 0.25, (104, 102, 146, 255), 2, 0.4),
-        (H * 0.74, 210, 0.35, (72, 74, 118, 255), 1, 1.9),
-        (H * 0.83, 190, 0.45, (44, 48, 86, 255), 0, 3.1),
-        (H * 0.93, 150, 0.55, (24, 28, 56, 255), 0, 4.6),
-    ]
-    for index, (base, amplitude, roughness, colour, blur, phase) in enumerate(layers):
-        img = Image.alpha_composite(img, ridge(rng, base, amplitude, roughness, colour, blur, phase))
+    shapes = [(H * 0.66, 170, 0.25, 2, 0.4), (H * 0.74, 210, 0.35, 1, 1.9), (H * 0.83, 190, 0.45, 0, 3.1),
+              (H * 0.93, 150, 0.55, 0, 4.6)]
+    for index, ((base, amplitude, roughness, blur, phase), colour) in enumerate(zip(shapes, palette["ridges"])):
+        img = Image.alpha_composite(img, ridge(rng, base, amplitude, roughness, colour + (255,), blur, phase))
         if index < 3:
-            img = Image.alpha_composite(img, mist(int(base - 40), 160, 70 - index * 15))
+            img = Image.alpha_composite(img, mist(int(base - 40), 160, 70 - index * 15, palette["mist"]))
+    return img.convert("RGB")
+
+
+def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = os.path.join(root, "packaging/screenshots/wallpaper.png")
-    img.convert("RGB").save(out, optimize=True)
-    img.convert("RGB").resize((1440, 900), Image.LANCZOS).save("/tmp/claude-0/s/846089334596/scratchpad/wallpaper-preview.png")
-    print("Wrote", out)
+    for name, palette in (("wallpaper.png", DUSK), ("wallpaper-day.png", DAY)):
+        out = os.path.join(root, "packaging/screenshots", name)
+        image = render(palette)
+        image.save(out, optimize=True)
+        image.resize((1440, 900), Image.LANCZOS).save(
+            os.path.join("/tmp/claude-0/s/846089334596/scratchpad", name.replace(".png", "-preview.png")))
+        print("Wrote", out)
 
 
 if __name__ == "__main__":

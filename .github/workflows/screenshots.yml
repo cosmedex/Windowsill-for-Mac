@@ -63,6 +63,7 @@ jobs:
           # Close anything covering the desktop, then show the wallpaper.
           osascript -e 'tell application "Finder" to close every window' 2>/dev/null || true
           swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper.png &
+          echo $! > build/wallpaper.pid
           sleep 8
 
       - name: Capture each weather
@@ -87,6 +88,10 @@ jobs:
           shoot snow heavySnow full 40 -demo.fullDrift YES
           shoot storm storm full 25
           shoot clear-night clear full 15
+          # Sunlight on a daytime desktop, as people would see it.
+          kill "$(cat build/wallpaper.pid)" || true
+          swift packaging/screenshots/show-wallpaper.swift packaging/screenshots/wallpaper-day.png &
+          sleep 8
           shoot sun sun full 15
           shoot fog fog full 20
           shoot rain rain full 20

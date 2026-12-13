@@ -158,11 +158,11 @@ final class MetalSceneRenderer: SceneRenderer {
             effects.sunRadius = max(width, height) * 0.6
             // Golden at midday, amber near sunrise and sunset. Saturated on purpose: a pale glow
             // over a dark wallpaper reads as grey haze rather than sunlight.
-            let midday = SIMD3<Float>(1.0, 0.84, 0.56)
-            let low = SIMD3<Float>(1.0, 0.6, 0.34)
+            let midday = SIMD3<Float>(1.0, 0.8, 0.5)
+            let low = SIMD3<Float>(1.0, 0.56, 0.3)
             let color = midday + (low - midday) * config.sunWarmth
             effects.sunColor = SIMD4(color, 1)
-            effects.sunIntensity = min(config.sun * 0.16 * frame.lightIntensity, 0.32)
+            effects.sunIntensity = min(config.sun * 0.18 * frame.lightIntensity, 0.36)
         }
 
         if config.moon > 0.001 {
