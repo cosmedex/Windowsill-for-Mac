@@ -20,6 +20,7 @@ env:
   XCODEGEN_SHA256: "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
   XCODE_APP: /Applications/Xcode_26.6.app
   SPARKLE_VERSION: "2.10.1"
+  SPARKLE_SHA256: "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
 
 jobs:
   release:
@@ -98,7 +99,12 @@ jobs:
             -exportOptionsPlist packaging/ExportOptions-DeveloperID.plist -exportPath build/export
           codesign --verify --deep --strict --verbose=2 build/export/Windowsill.app
 
-      - name: Make, sign, notarize and staple the DMG
+      # Packaging installs build tools (hash-pinned), so it runs with no secrets in its environment.
+      - name: Make the DMG
+        if: env.SIGNED == 'true'
+        run: scripts/make-dmg.sh build/export/Windowsill.app "build/Windowsill-${VERSION}.dmg"
+
+      - name: Sign, notarize and staple the DMG
         if: env.SIGNED == 'true'
         env:
           SIGNING_NAME: ${{ secrets.DEVELOPER_ID_NAME }}
@@ -107,7 +113,6 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           DMG="build/Windowsill-${VERSION}.dmg"
-          scripts/make-dmg.sh build/export/Windowsill.app "$DMG"
           codesign --sign "$SIGNING_NAME" --timestamp "$DMG"
           echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary.p8"
           xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" \
@@ -124,6 +129,8 @@ jobs:
           [ -n "$SPARKLE_PRIVATE_KEY" ] || { echo "No Sparkle key: skipping the appcast."; exit 0; }
           curl -fsSL -o sparkle.tar.xz \
             "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz"
+          # The private key is handed to these tools: verify them first.
+          echo "${SPARKLE_SHA256}  sparkle.tar.xz" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/sparkle" && tar -xf sparkle.tar.xz -C "$RUNNER_TEMP/sparkle"
           mkdir -p build/updates && cp "build/Windowsill-${VERSION}.dmg" build/updates/
           echo "$SPARKLE_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/generate_appcast" --ed-key-file - \

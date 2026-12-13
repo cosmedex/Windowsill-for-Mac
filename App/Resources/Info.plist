@@ -30,6 +30,8 @@
 	<string>$(WS_SPARKLE_FEED_URL)</string>
 	<key>SUPublicEDKey</key>
 	<string>$(WS_SPARKLE_PUBLIC_KEY)</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>SUEnableInstallerLauncherService</key>
 	<string>$(WS_SPARKLE_INSTALLER_LAUNCHER)</string>
 	<key>NSHumanReadableCopyright</key>

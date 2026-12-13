@@ -121,7 +121,10 @@ jobs:
           echo "Architectures: $ARCHS_BUILT"
           [[ "$ARCHS_BUILT" == *arm64* && "$ARCHS_BUILT" == *x86_64* ]] || { echo "::error::Test build is not universal"; exit 1; }
           codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -d --entitlements - --xml "$APP" | plutil -p -
+          codesign -d --entitlements - --xml "$APP" | plutil -p - | tee build/entitlements.txt
+          if grep -q "get-task-allow" build/entitlements.txt; then
+            echo "::error::Release build carries get-task-allow"; exit 1
+          fi
           # GitHub's Macs don't enforce library validation, so a launch test can't catch this: with
           # hardened runtime on, every embedded framework must share the app's Team ID or the app
           # dies at launch on real Macs ("different Team IDs").

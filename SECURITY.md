@@ -1,8 +1,43 @@
-# Security policy
+# Security
 
-Windowsill runs inside the macOS App Sandbox and only talks to Open-Meteo. If you find a security
-or privacy problem anyway, please report it privately through
-[GitHub's private vulnerability reporting](https://github.com/cosmedex/Windowsill-for-Mac/security/advisories/new)
-rather than opening a public issue.
+## Reporting
 
-Only the latest release is supported with fixes.
+Please report security or privacy problems privately through
+[GitHub's private vulnerability reporting](https://github.com/cosmedex/Windowsill-for-Mac/security/advisories/new),
+not in a public issue. Only the latest release gets fixes.
+
+## How Windowsill protects you
+
+**The app**
+- Runs in the **App Sandbox** with three entitlements: outgoing network, location, and (Direct
+  build only) read-only access to the Dock's settings plus Sparkle's installer service.
+- Talks only to Open-Meteo over HTTPS (TLS 1.2+, no cookies or cache, responses capped at 512 KB
+  and every value range-checked).
+- Location is rounded to ~1 km the moment it arrives; nothing logs or stores precise coordinates.
+  Reads only window *bounds*, never window contents or titles.
+- Hidden from screenshots and screen sharing by default.
+- Release builds carry no `get-task-allow` (no debugger attachment); signed releases use the
+  hardened runtime. Sparkle updates must be EdDSA-signed and are verified before extraction.
+
+**Installing**
+- `scripts/install.sh` downloads only from this repository's releases over HTTPS, refuses to install
+  without a matching `SHA256SUMS`, checks the app's code signature and bundle identity, and never
+  asks for your password.
+
+**Building and releasing**
+- CI runs with a read-only token. Actions are pinned to commit SHAs; XcodeGen, the Sparkle tools and
+  the DMG packaging tools are pinned by version and checksum or hash.
+- Release secrets live in a protected GitHub environment. Steps that install tools never have
+  secrets in their environment; the Sparkle key only reaches checksum-verified Sparkle tools.
+- The screenshots workflow builds with a read-only token; a separate minimal job commits only JPEGs.
+- Dependabot keeps the pinned actions current.
+
+## Repository settings to turn on
+
+These are GitHub settings, not code, so the maintainer enables them once:
+
+- **Settings › Code security:** private vulnerability reporting, Dependabot alerts, secret scanning
+  and push protection.
+- **Settings › Branches:** protect `main` (require pull requests and passing CI, no force pushes).
+- **Settings › Environments › `release`:** required reviewer = you; deployment branch = `main`.
+- **Settings › Actions › General:** "Read repository contents" as the default workflow permission.

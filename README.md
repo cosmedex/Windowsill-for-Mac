@@ -56,7 +56,8 @@ Apple only lets apps open without a warning if the developer pays for a Develope
 notarizes each release. Windowsill is free and open source, and its releases are built in public by
 [GitHub Actions](.github/workflows/release.yml) from the code in this repository. Files downloaded
 with `curl` aren't marked as quarantined, which is why the one-line installer doesn't trigger the
-warning; it checks the download against the release's `SHA256SUMS` before installing.
+warning. It only downloads from this repository's releases, refuses to install without a matching
+`SHA256SUMS`, and checks the app's signature and identity. See [SECURITY.md](SECURITY.md).
 </details>
 
 Windowsill lives in the menu bar; it has no Dock icon. If you can't see its icon (a crowded menu bar

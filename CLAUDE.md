@@ -178,6 +178,11 @@ Both targets compile the same sources. Gate differences with `#if DIRECT`, never
 40. **Light is additive** (colour with little alpha), so sun and glows brighten rather than tint
     toward grey. Any pixel that adds colour keeps alpha ≥ 1/255: macOS drops alpha-0 pixels, which
     otherwise left a hard edge where the glow faded out. The light pass is dithered against banding.
+41. **Security posture** (see SECURITY.md): no unverified download ever runs near a secret
+    (packaging deps hash-pinned, Sparkle tools checksum-verified, packaging steps have no secrets);
+    Release builds drop `get-task-allow` (CI enforces it); network responses capped at 512 KB, TLS
+    1.2+; Sparkle verifies before extracting; the installer requires checksums, a GitHub-release
+    origin, a valid signature and the expected bundle ID; workflows default to read-only tokens.
 
 ## Open product questions
 

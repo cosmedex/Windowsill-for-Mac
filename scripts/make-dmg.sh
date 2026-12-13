@@ -16,7 +16,7 @@ tiffutil -cathidpicheck "$WORK/background.png" "$WORK/background@2x.png" -out "$
 
 # dmgbuild writes the Finder layout (.DS_Store) directly, without scripting Finder, so it works on CI.
 python3 -m venv "$WORK/venv"
-"$WORK/venv/bin/pip" install --quiet "dmgbuild==1.6.7"
+"$WORK/venv/bin/pip" install --quiet --require-hashes --no-deps -r "$ROOT/packaging/dmg/requirements.txt"
 rm -f "$OUT"
 "$WORK/venv/bin/dmgbuild" -s "$ROOT/packaging/dmg/settings.py" \
   -D app="$APP" -D background="$WORK/background.tiff" "Windowsill" "$OUT"

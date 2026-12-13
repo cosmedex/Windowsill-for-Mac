@@ -31,3 +31,6 @@ DEVELOPMENT_TEAM =
 // Localization: UI strings go through Localizable.xcstrings (Xcode fills it on build).
 LOCALIZATION_PREFERS_STRING_CATALOGS = YES
 SWIFT_EMIT_LOC_STRINGS = YES
+
+// Release builds must not carry get-task-allow (it lets other processes attach a debugger).
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS[config=Release] = NO

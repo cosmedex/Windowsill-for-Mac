@@ -6,11 +6,17 @@ import WindowsillCore
 struct OpenMeteoClient: Sendable {
     enum Failure: Error {
         case badStatus(Int)
+        case tooLarge
     }
+
+    /// Real responses are a few kilobytes; anything near this is wrong or hostile.
+    static let maximumResponseBytes = 512 * 1024
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 30
+        configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
         configuration.httpAdditionalHeaders = ["User-Agent": "Windowsill (macOS; open source)"]
         return URLSession(configuration: configuration)
     }()
@@ -31,6 +37,7 @@ struct OpenMeteoClient: Sendable {
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw Failure.badStatus(http.statusCode)
         }
+        guard data.count <= Self.maximumResponseBytes else { throw Failure.tooLarge }
         return data
     }
 }
