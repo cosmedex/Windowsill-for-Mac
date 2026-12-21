@@ -2,7 +2,7 @@
 
 Public GitHub numbers only. The app never phones home. Recorded weekly by the Stats workflow; see `docs/TRACKING.md` on `main`.
 
-As of **2026-12-15**, compared with 2026-12-13.
+As of **2026-12-21**, compared with 2026-12-13.
 
 | | Total | Week over week |
 |---|---:|---:|
@@ -25,4 +25,4 @@ Not recorded: the workflow token can’t read traffic. Add a `STATS_TOKEN` secre
 
 ---
 
-Files: `repo.csv`, `downloads.csv`, `traffic.csv`, `referrers.csv`, `paths.csv` (append-only) and `snapshots.jsonl` (one full snapshot per run). Updated 2026-12-15T01:40:23Z.
+Files: `repo.csv`, `downloads.csv`, `traffic.csv`, `referrers.csv`, `paths.csv` (append-only) and `snapshots.jsonl` (one full snapshot per run). Updated 2026-12-21T15:17:15Z.
