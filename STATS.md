@@ -2,12 +2,12 @@
 
 Public GitHub numbers only. The app never phones home. Recorded weekly by the Stats workflow; see `docs/TRACKING.md` on `main`.
 
-As of **2026-12-21**, compared with 2026-12-13.
+As of **2026-12-28**, compared with 2026-12-21.
 
 | | Total | Week over week |
 |---|---:|---:|
-| DMG downloads, all releases | 2 | +2 |
-| All release asset downloads | 5 | +5 |
+| DMG downloads, all releases | 2 | 0 |
+| All release asset downloads | 5 | 0 |
 | Stars | 0 | 0 |
 | Forks | 0 | 0 |
 | Watchers | 0 | 0 |
@@ -25,4 +25,4 @@ Not recorded: the workflow token can’t read traffic. Add a `STATS_TOKEN` secre
 
 ---
 
-Files: `repo.csv`, `downloads.csv`, `traffic.csv`, `referrers.csv`, `paths.csv` (append-only) and `snapshots.jsonl` (one full snapshot per run). Updated 2026-12-21T15:17:15Z.
+Files: `repo.csv`, `downloads.csv`, `traffic.csv`, `referrers.csv`, `paths.csv` (append-only) and `snapshots.jsonl` (one full snapshot per run). Updated 2026-12-28T16:37:33Z.
